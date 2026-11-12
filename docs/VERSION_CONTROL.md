@@ -76,4 +76,12 @@ Windows 下 ZIP 保留原始换行，Git 克隆会按 `.gitattributes` 转换换
 git clone https://github.com/ASC-6/HikingGIS.git
 ```
 
-按 README 安装依赖。真实 GPX、影像及配置需要从本地快照单独恢复；仅克隆仓库不能获得你的私有数据。私有仓库是否已实际创建和推送，以本轮交付结果和 `git remote -v` / GitHub 页面为准。
+按 README 安装依赖。真实 GPX、影像及配置需要从本地快照单独恢复；仅克隆仓库不能获得你的私有数据。2026-11-12 已确认仓库为私有，并推送 main 和 v2.0-baseline；详见 [建立与验证记录](VERSION_SETUP_REPORT.md)。
+
+本机本次连接 GitHub 使用已有代理，未修改全局 Git 配置。普通 `git push` 无法连通时，在原代理已开启且端口仍为 7897 的前提下，可运行：
+
+```powershell
+git -c http.proxy=http://127.0.0.1:7897 push origin main
+```
+
+该设置只影响这一次命令，不会开启代理或更改系统网络。若代理地址变化，使用实际地址。

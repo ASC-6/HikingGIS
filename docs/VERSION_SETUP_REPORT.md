@@ -36,4 +36,10 @@
 
 ## 远端状态
 
-已获用户授权创建 `ASC-6/HikingGIS` 私有仓库。当前仍等待完成 GitHub 设备登录，尚未宣称仓库创建或推送成功。GitHub 连接器没有创建仓库的工具；本机网络恢复后将通过官方 API 和 Git 推送，凭据仅经本机 Git Credential Manager 使用，不写入仓库。
+用户完成 Git Credential Manager 设备授权后，通过 GitHub 官方 API 确认登录账号为 `ASC-6`。检查时 `ASC-6/HikingGIS` 已存在且为私有空仓库，直接复用，未覆盖任何远端提交。
+
+已原子推送 `main` 与 `v2.0-baseline`，并通过 `git ls-remote` 核对：首次上传的 main 为 `8d91af41e4e668154c8ef0e9adf058d063396f63`；标签解引用为基线 `e433f17c1a06ce2e3a8cfc5e300f641a5a02a788`。本记录随后作为独立文档提交同步，不移动基线标签。
+
+仓库地址：https://github.com/ASC-6/HikingGIS 。GitHub 连接器对该新私有仓库仍返回 404，因此使用本机已授权的 Git 与官方 API 完成操作和验证；未扩大连接器权限。登录凭据由 Git Credential Manager 管理，不写入仓库或远程 URL。
+
+本次联网命令临时使用本机已有代理 `http://127.0.0.1:7897`，没有修改系统或全局 Git 配置。网络需要代理时，可将日常推送改为 `git -c http.proxy=http://127.0.0.1:7897 push origin main`；代理关闭或端口变化后须按实际网络调整。
