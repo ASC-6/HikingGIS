@@ -1,0 +1,34 @@
+{
+  "name": "hiking-gis-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "cesium": "1.136.0",
+    "echarts": "^6.0.0",
+    "vue": "3.5.22"
+  },
+  "overrides": {
+    "@cesium/widgets": "14.1.0",
+    "@cesium/engine": "22.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.38.0",
+    "@vitejs/plugin-vue": "6.0.1",
+    "eslint": "9.38.0",
+    "eslint-plugin-vue": "10.6.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.2",
+    "vite": "7.1.12",
+    "vite-plugin-cesium": "1.2.23",
+    "vitest": "3.2.4",
+    "vue-tsc": "3.1.0"
+  }
+}

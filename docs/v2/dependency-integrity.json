@@ -1,0 +1,10 @@
+[
+  {
+    "path": "frontend/package-lock.json",
+    "unchanged": true
+  },
+  {
+    "path": "backend/requirements.txt",
+    "unchanged": true
+  }
+]

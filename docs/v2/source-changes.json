@@ -1,0 +1,86 @@
+[
+  {
+    "path": "frontend/src/App.vue",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/api.ts",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/chartModel.test.ts",
+    "status": "added"
+  },
+  {
+    "path": "frontend/src/chartModel.ts",
+    "status": "added"
+  },
+  {
+    "path": "frontend/src/components/AnalysisChart.vue",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/components/RouteAnalysis.vue",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/components/RouteMetrics.vue",
+    "status": "added"
+  },
+  {
+    "path": "frontend/src/currentTrack.test.ts",
+    "status": "added"
+  },
+  {
+    "path": "frontend/src/currentTrack.ts",
+    "status": "added"
+  },
+  {
+    "path": "frontend/src/mock/routes.test.ts",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/mock/routes.ts",
+    "status": "deleted"
+  },
+  {
+    "path": "frontend/src/routeMap.test.ts",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/routeMap.ts",
+    "status": "changed"
+  },
+  {
+    "path": "frontend/src/services/demoData.ts",
+    "status": "deleted"
+  },
+  {
+    "path": "frontend/src/style.css",
+    "status": "changed"
+  },
+  {
+    "path": "backend/app/analysis.py",
+    "status": "changed"
+  },
+  {
+    "path": "backend/app/gpx.py",
+    "status": "changed"
+  },
+  {
+    "path": "backend/app/main.py",
+    "status": "changed"
+  },
+  {
+    "path": "backend/tests/fixtures/v2-other-region.gpx",
+    "status": "added"
+  },
+  {
+    "path": "backend/tests/test_analysis.py",
+    "status": "changed"
+  },
+  {
+    "path": "backend/tests/test_api.py",
+    "status": "changed"
+  }
+]

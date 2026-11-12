@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HikingGIS local validation fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><desc>合成验证数据，非真实徒步记录。WGS84，经纬度度，高程米；仅测试换路线、分段、缺高程和影像外回退。项目自行生成，无第三方许可限制；2026-11-11。</desc></metadata>
+  <wpt lat="40.002" lon="116.008"><name>测试 Waypoint（合成）</name></wpt>
+  <trk><name>异地双段验证（合成 GPX）</name>
+    <trkseg>
+      <trkpt lat="40" lon="116"><ele>100</ele><time>2026-11-01T01:00:00Z</time></trkpt>
+      <trkpt lat="40.001" lon="116.003"><ele>130</ele></trkpt>
+      <trkpt lat="40.002" lon="116.008"><ele>160</ele></trkpt>
+      <trkpt lat="40.001" lon="116.012"><ele>110</ele></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="40.008" lon="116.02"><ele>180</ele></trkpt>
+      <trkpt lat="40.01" lon="116.024"/>
+      <trkpt lat="40.012" lon="116.027"><ele>220</ele></trkpt>
+      <trkpt lat="40.014" lon="116.029"><ele>170</ele><time>2026-11-01T03:00:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

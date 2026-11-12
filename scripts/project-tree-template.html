@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HikingGIS 项目目录</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f4f1;--surface:#fff;--ink:#20372d;--muted:#5b6c62;--line:#d9e2db;--accent:#376a53}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 'Segoe UI','Microsoft YaHei',sans-serif}main{max-width:1240px;margin:auto;padding:32px 24px}h1{margin:0;font-size:28px}p{color:var(--muted);margin:8px 0 20px}header a{color:var(--accent)}.legend{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}.legend div{background:var(--surface);padding:18px;border-radius:12px}.legend strong{display:block}.legend span{color:var(--muted);font-size:13px}.tools{position:sticky;top:0;z-index:1;background:var(--bg);padding:12px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}input,button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink)}input{min-width:200px;flex:1}button{cursor:pointer}button:hover{background:var(--line)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.tree{background:var(--surface);padding:18px;border-radius:14px;overflow:auto}ul{list-style:none;margin:0;padding-left:24px;border-left:1px solid var(--line)}.tree>ul{padding-left:0;border:0}summary,.leaf{padding:5px 0}summary{cursor:pointer}code{font-family:Consolas,monospace;font-size:14px;overflow-wrap:anywhere}.note{margin-left:16px;color:var(--muted);font-size:13px}.badge{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;margin-left:12px;padding:2px 5px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}[hidden]{display:none!important}footer{color:var(--muted);font-size:13px;margin-top:20px}@media(max-width:700px){main{padding:20px 12px}.legend{grid-template-columns:1fr;gap:8px}.note{display:block;margin-left:12px}.tree{padding:12px}ul{padding-left:16px}}@media(prefers-color-scheme:dark){:root{--bg:#17201b;--surface:#202c24;--ink:#e1ebe4;--muted:#a4b8ab;--line:#354b3d;--accent:#9cceb1}}
+</style></head>
+<body><main>
+<header><h1>HikingGIS 项目目录</h1><p>从入口文件找到页面、算法、测试和数据；文件链接可在本地打开。</p><a href="VERSION_CONTROL.md">版本与备份使用说明</a>　<a href="../README.md">项目运行说明</a></header>
+<section class="legend" aria-label="版本管理与备份区别"><div><strong>本地 Git</strong><span>记录代码改动、提交和版本标签，可比较与回退。</span></div><div><strong>GitHub 私有仓库</strong><span>远端保存代码历史；不包含个人轨迹和栅格。</span></div><div><strong>本地完整快照</strong><span>保存代码、私有数据和截图；manifest 校验可恢复性。</span></div></section>
+<div class="tools"><label for="search">查找文件</label><input id="search" type="search" placeholder="例如 analysis、测试、备份"><button id="expand">展开全部</button><button id="collapse">收起全部</button><span id="status" role="status"></span></div>
+<section class="tree" aria-label="项目目录树"><!--PROJECT_TREE--></section>
+<footer>这是生成时的目录快照。新增文件后运行 <code>python scripts/generate-project-tree.py</code> 更新。原始数据和缓存仅展示目录，页面不联网。</footer>
+</main><script>
+const search=document.getElementById('search');
+const tree=document.querySelector('.tree');
+const status=document.getElementById('status');
+document.getElementById('expand').addEventListener('click',()=>tree.querySelectorAll('details').forEach(d=>d.open=true));
+document.getElementById('collapse').addEventListener('click',()=>tree.querySelectorAll('details').forEach(d=>d.open=false));
+search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let count=0;for(const row of tree.querySelectorAll('li')){const match=!q||row.dataset.path.toLowerCase().includes(q)||row.textContent.toLowerCase().includes(q);row.hidden=!match;if(match&&q){const detail=row.querySelector('details');if(detail)detail.open=true;if(!row.querySelector('li'))count++}}status.textContent=q?`${count} 个匹配条目`:''});
+</script></body></html>
