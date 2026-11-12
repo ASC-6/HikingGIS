@@ -64,6 +64,8 @@ python scripts/backup-project.py --label before-next-change --with-git
 2. 如需 Git 历史，先 `git clone 路径/repository.bundle 新目录`，再把 ZIP 解压到该克隆目录，补回未入 Git 的数据与配置。
 3. 按 README 重建依赖、启动服务并运行测试。bundle 不包含本机 Git 配置、凭据、未提交改动及私有数据；ZIP 才保存当时的工作文件。
 
+Windows 下 ZIP 保留原始换行，Git 克隆会按 `.gitattributes` 转换换行。覆盖后如果 `git status` 显示修改而 `git diff` 无内容变化，可在恢复副本运行 `git add --renormalize .` 更新索引，再检查 `git diff --cached`；不要对有实际待保存修改的主工作目录盲目执行。
+
 当前完整备份不包含 `node_modules`、`.venv`、`.deps`、`dist`、浏览器配置、日志和缓存。它是可重建的项目快照，不是操作系统镜像。
 
 ## 新电脑与私有仓库

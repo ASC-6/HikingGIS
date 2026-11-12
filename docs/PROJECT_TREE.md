@@ -149,7 +149,8 @@ HikingGIS/
 │   ├── PROJECT_TREE.md  # 目录树文本版本
 │   ├── SYSTEM_STATUS_AND_OPERATION_2026-11-10.md
 │   ├── TASKS.md
-│   └── VERSION_CONTROL.md  # 提交、回退、备份与 GitHub 使用说明
+│   ├── VERSION_CONTROL.md  # 提交、回退、备份与 GitHub 使用说明
+│   └── VERSION_SETUP_REPORT.md
 ├── frontend/  # 前端：Vue 3 / TypeScript / Vite / ECharts
 │   ├── dist/  # 生成内容/本地资源，仅展示目录
 │   ├── node_modules/  # 生成内容/本地资源，仅展示目录
@@ -181,6 +182,7 @@ HikingGIS/
 │   ├── tsconfig.json
 │   └── vite.config.ts
 ├── scripts/  # 开发、验证与版本维护脚本
+│   ├── __pycache__/  # 生成内容/本地资源，仅展示目录
 │   ├── audit-installed-ui-skills.py
 │   ├── backup-project.py  # 创建并校验完整本地快照
 │   ├── browser-session.mjs
