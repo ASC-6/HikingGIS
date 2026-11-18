@@ -24,6 +24,7 @@ pytest==8.4.2
 python-multipart==0.0.20
 rasterio==1.5.2
 ruff==0.14.2
+shapely==2.2.0
 starlette==0.48.0
 typing-inspection==0.4.4
 typing_extensions==4.16.0

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ProfilePoint } from '../api'
 import { extremaInfo, extremaLocationNote } from '../extremaInfo'
+import MetricHelp from './MetricHelp.vue'
 
 defineProps<{ highest?: ProfilePoint | null; lowest?: ProfilePoint | null }>()
 </script>
@@ -17,7 +18,14 @@ defineProps<{ highest?: ProfilePoint | null; lowest?: ProfilePoint | null }>()
       :class="`fixed-extrema-${item.kind}`"
       :aria-label="`${item.label}固定详情`"
     >
-      <h4><span aria-hidden="true">{{ item.kind === 'high' ? '▲' : '▼' }}</span>{{ item.label }}</h4>
+      <h4>
+        <span aria-hidden="true">{{ item.kind === 'high' ? '▲' : '▼' }}</span>{{ item.label }}<MetricHelp
+          v-if="item.point"
+          :label="item.label"
+          explanation="极值位置和高程来源"
+          :calculation="extremaLocationNote(item.point)"
+        />
+      </h4>
       <template v-if="item.point">
         <dl>
           <div
@@ -27,7 +35,6 @@ defineProps<{ highest?: ProfilePoint | null; lowest?: ProfilePoint | null }>()
             <dt>{{ label }}</dt><dd>{{ value }}</dd>
           </div>
         </dl>
-        <p>{{ extremaLocationNote(item.point) }}</p>
       </template>
       <p v-else>
         暂无可用高程极值，无法提供位置详情。

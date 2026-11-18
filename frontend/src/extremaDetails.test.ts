@@ -20,7 +20,9 @@ describe('fixed extrema information', () => {
     expect(html.match(/114\.000000°/g)).toHaveLength(2)
     expect(html.match(/第 1 段/g)).toHaveLength(2)
     expect(html).toContain('坐标对应同段原始 GPX 点')
-    expect(html).not.toContain('popover')
+    expect(html.match(/popover="manual"/g)).toHaveLength(2)
+    expect(html).toContain('最高点说明')
+    expect(html).toContain('最低点说明')
   })
   it('keeps both missing states visible without manufacturing values', async () => {
     const html = await renderToString(createSSRApp(ExtremaDetails, { highest: null, lowest: null }))
