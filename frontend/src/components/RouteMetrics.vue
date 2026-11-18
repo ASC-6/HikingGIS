@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Analysis, ProfilePoint } from '../api'
+import HikingIntensity from './HikingIntensity.vue'
 import { SLOPE_COLORS } from '../chartModel'
 const props = defineProps<{ analysis: Analysis }>()
 const emit = defineEmits<{ select: [point: ProfilePoint] }>()
@@ -82,5 +83,10 @@ const location = (p: ProfilePoint | null) => p ? `${(p.distance_m / 1000).toFixe
         <i class="low-dot" /><span>最低点 <strong>{{ metres(analysis.min_elevation_m) }}</strong><small>{{ location(analysis.lowest_point) }}</small></span>
       </button>
     </div>
+    <HikingIntensity
+      :ascent-m="analysis.ascent_m"
+      :distance-m="analysis.distance_m"
+      :coverage-pct="analysis.elevation_coverage_pct"
+    />
   </aside>
 </template>
