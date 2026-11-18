@@ -99,3 +99,34 @@ def test_real_gpx_unchanged_climb_regression():
     assert len(result['profile']) == 1033
     assert result['highest_point']['elevation_m'] == 1930
     assert result['lowest_point']['elevation_m'] == 588
+
+
+def test_valid_first_endpoint_next_to_missing_elevation():
+    result = analyze({"segments": [[point(0, 0, 100), point(.001, 0, None)]], "warnings": []})
+    assert result['profile'][0]['elevation_m'] == 100
+    assert all(p['elevation_m'] is None for p in result['profile'][1:])
+    assert all(p['slope_pct'] is None for p in result['profile'])
+    assert result['ascent_m'] is None
+
+
+def test_valid_last_endpoint_next_to_missing_elevation():
+    result = analyze({"segments": [[point(0, 0, None), point(.001, 0, 100)]], "warnings": []})
+    assert result['profile'][-1]['elevation_m'] == 100
+    assert all(p['elevation_m'] is None for p in result['profile'][:-1])
+    assert result['slope_summary']['slope_covered_m'] == 0
+
+
+def test_internal_missing_elevation_is_not_interpolated_across():
+    result = analyze({"segments": [[point(0, 0, 100), point(.001, 0, None), point(.002, 0, 200)]], "warnings": []})
+    assert result['profile'][0]['elevation_m'] == 100
+    assert result['profile'][-1]['elevation_m'] == 200
+    assert all(p['elevation_m'] is None for p in result['profile'][1:-1])
+    assert all(p['slope_pct'] is None for p in result['profile'])
+    assert result['ascent_m'] is result['descent_m'] is None
+
+
+def test_all_missing_endpoints_remain_unavailable():
+    result = analyze({"segments": [[point(0, 0, None), point(.001, 0, None)]], "warnings": []})
+    assert all(p['elevation_m'] is None for p in result['profile'])
+    assert result['highest_point'] is result['lowest_point'] is None
+    assert result['elevation_coverage_pct'] == 0

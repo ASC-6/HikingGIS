@@ -80,10 +80,34 @@ def analyze(track: dict, spacing_m: float = 20.0, elevation_sampler=None, elevat
                 azimuth, _, _ = GEOD.inv(a["lon"], a["lat"], b["lon"], b["lat"])
                 lon, lat, _ = GEOD.fwd(a["lon"], a["lat"], azimuth, target - cumulative[cursor])
             left, right = a["elevation_m"], b["elevation_m"]
-            elevation = left + (right - left) * ratio if left is not None and right is not None else None
+            # Exact recorded endpoints do not depend on the other endpoint.
+            # Interior positions still require two valid elevations: never fill a gap.
+            if ratio == 0:
+                elevation = left
+            elif ratio == 1:
+                elevation = right
+            else:
+                elevation = left + (right - left) * ratio if left is not None and right is not None else None
             if elevation_sampler is not None:
                 elevation = elevation_sampler(lon, lat)
-            sampled.append({"distance_m": distance_total + target, "segment_index": segment_index, "lat": lat, "lon": lon, "elevation_m": elevation, "slope_pct": None})
+            # Reuse the exact distance bracket and WGS84 interpolation above.
+            # This traces the profile POSITION, not the source of the median elevation.
+            left_index = cursor if cursor < len(segment) else len(segment) - 1
+            right_index = min(left_index + 1, len(segment) - 1)
+            exact_index = left_index if ratio == 0 else right_index if ratio == 1 else None
+            location = {
+                "method": "original_point" if exact_index is not None else "geodesic_interpolation",
+                "segment_index": segment_index,
+                "left_point_index": exact_index if exact_index is not None else left_index,
+                "right_point_index": exact_index if exact_index is not None else right_index,
+                "fraction": 0.0 if exact_index is not None else ratio,
+                "segment_distance_m": target,
+                "segment_start_m": distance_total,
+                "segment_end_m": distance_total + segment_length,
+                "left_distance_m": cumulative[exact_index if exact_index is not None else left_index],
+                "right_distance_m": cumulative[exact_index if exact_index is not None else right_index],
+            }
+            sampled.append({"distance_m": distance_total + target, "segment_index": segment_index, "lat": lat, "lon": lon, "elevation_m": elevation, "slope_pct": None, "location": location})
         # Median smoothing only within a segment. Missing values stay missing.
         smooth = []
         for i, sample in enumerate(sampled):

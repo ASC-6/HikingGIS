@@ -20,7 +20,10 @@ export function createCurrentTrack(storage?: Pick<Storage, 'getItem' | 'setItem'
     try {
       const [geometry, analysis] = await Promise.all([getTrack(id), getAnalysis(id)])
       if (version !== requestVersion) return
-      route.value = { ...geometry.metadata, segments: geometry.features.map(feature => ({ segment_index: feature.properties.segment_index, coordinates: feature.geometry.coordinates.map(([lon, lat]) => [lon, lat]) })), analysis }
+      route.value = { ...geometry.metadata, segments: geometry.features.map(feature => ({
+        segment_index: feature.properties.segment_index,
+        coordinates: (feature.geometry === null ? [] : feature.geometry.type === 'Point' ? [feature.geometry.coordinates] : feature.geometry.coordinates).map(([lon, lat]) => [lon, lat]),
+      })), analysis }
       persist(id)
     } catch (cause) {
       if (version !== requestVersion) return

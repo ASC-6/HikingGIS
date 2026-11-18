@@ -2,6 +2,8 @@
 import { computed, onMounted, onBeforeUnmount, nextTick, ref, watch } from 'vue'
 import AnalysisChart from './AnalysisChart.vue'
 import RouteMetrics from './RouteMetrics.vue'
+import MetricHelp from './MetricHelp.vue'
+import { createChartLayers } from '../chartLayers'
 import { getRouteImagery, getViewpoints, type LocalRoute, type ProfilePoint, type RouteImagery, type ViewpointFeature } from '../api'
 import { mapHeight, panView, zoomView, imageryContains, pickTrackSample, type MapView } from '../routeMap'
 
@@ -12,6 +14,7 @@ const dock = ref<globalThis.HTMLElement | null>(null)
 const fullscreenButton = ref<globalThis.HTMLButtonElement | null>(null)
 const immersive = ref(false)
 const compact = ref(false)
+const infoExpanded = ref(false)
 const transitioning = ref(false)
 const fullscreenMode = ref('')
 let dockObserver: globalThis.ResizeObserver | undefined
@@ -63,7 +66,7 @@ const imagery = ref<RouteImagery | null>(null)
 const viewpoints = ref<ViewpointFeature[]>([])
 const imageError = ref('')
 const pointsError = ref('')
-const tab = ref<'combined' | 'elevation' | 'slope'>('combined')
+const { elevation, slope, kind: tab, toggle: toggleLayer, reset: resetLayers } = createChartLayers()
 const showTrack = ref(true)
 const selected = ref<ProfilePoint | null>(null)
 const view = ref<MapView>({ x: 0, y: 0, w: 1000, h: 1000 })
@@ -77,13 +80,14 @@ const bounds = computed(() => usableImage.value?.bounds ?? (props.route ? {
 const imageHeight = computed(() => mapHeight(bounds.value))
 function x(lon: number) { return (lon - bounds.value.west) / (bounds.value.east - bounds.value.west) * 1000 }
 function y(lat: number) { return (bounds.value.north - lat) / (bounds.value.north - bounds.value.south) * imageHeight.value }
-const paths = computed(() => props.route?.segments.map(segment => ({ index: segment.segment_index, path: segment.coordinates.map(([lon, lat], index) => `${index ? 'L' : 'M'}${x(lon).toFixed(3)},${y(lat).toFixed(3)}`).join(' ') })) ?? [])
+const paths = computed(() => props.route?.segments.filter(segment => segment.coordinates.length >= 2).map(segment => ({ index: segment.segment_index, path: segment.coordinates.map(([lon, lat], index) => `${index ? 'L' : 'M'}${x(lon).toFixed(3)},${y(lat).toFixed(3)}`).join(' ') })) ?? [])
+const singlePoints = computed(() => props.route?.segments.filter(segment => segment.coordinates.length === 1) ?? [])
 const ends = computed(() => { const segments = props.route?.segments.filter(s => s.coordinates.length) ?? []; return segments.length ? { start: segments[0].coordinates[0], end: segments.at(-1)!.coordinates.at(-1)! } : null })
 const visiblePoints = computed(() => viewpoints.value.filter(p => { const [lon, lat] = p.geometry.coordinates; return lon >= bounds.value.west && lon <= bounds.value.east && lat >= bounds.value.south && lat <= bounds.value.north }))
 const viewport = computed(() => `${view.value.x} ${view.value.y} ${view.value.w} ${view.value.h}`)
 function resetView() { view.value = { x: 0, y: 0, w: 1000, h: imageHeight.value } }
 watch(bounds, resetView, { immediate: true })
-watch(() => props.route, () => { selected.value = null })
+watch(() => props.route, route => { selected.value = null; infoExpanded.value = false; if (route) resetLayers() })
 function zoom(factor: number, anchorX?: number, anchorY?: number) { view.value = zoomView(view.value, imageHeight.value, factor, anchorX, anchorY) }
 function onWheel(event: globalThis.WheelEvent) {
   const svg = event.currentTarget as globalThis.SVGSVGElement
@@ -166,15 +170,67 @@ onMounted(async () => {
       </button>
     </div>
     <template v-else>
-      <header class="route-heading">
-        <div><h2>{{ route.name }}</h2><p>记录日期 {{ date(route.start_time) }}{{ route.end_time && date(route.end_time) !== date(route.start_time) ? ` — ${date(route.end_time)}` : '' }}（北京时间）<span>{{ route.segments.length }} 段 / {{ route.point_count.toLocaleString() }} 点</span></p></div><div class="route-source">
-          <span :class="{ available: usableImage }">{{ usableImage ? '本地影像已匹配' : '独立轨迹视图' }}</span><p>{{ usableImage ? `Sentinel-2 L2A / ${usableImage.acquired_on} / ${usableImage.resolution_m} m` : 'WGS84 / GPS 高程' }}</p>
-        </div>
-      </header>
       <section
         class="route-map"
         aria-label="真实 GPX 路线地图"
       >
+        <aside
+          class="route-info-card"
+          aria-label="当前路线信息"
+          @pointerdown.stop
+          @click.stop
+          @wheel.stop
+        >
+          <h2 :title="route.name">
+            {{ route.name }}
+          </h2>
+          <p class="route-info-date">
+            {{ date(route.start_time) }}{{ route.end_time && date(route.end_time) !== date(route.start_time) ? ` — ${date(route.end_time)}` : '' }}（北京时间）
+          </p>
+          <p class="route-info-count">
+            {{ route.segments.length }} 段 / {{ route.point_count.toLocaleString() }} 点
+          </p>
+          <div class="route-info-actions">
+            <label><input
+              v-model="showTrack"
+              type="checkbox"
+            > 显示轨迹</label>
+            <button
+              :aria-expanded="infoExpanded"
+              aria-controls="route-info-extra"
+              @click="infoExpanded = !infoExpanded"
+            >
+              详情 <span aria-hidden="true">{{ infoExpanded ? '⌃' : '⌄' }}</span>
+            </button>
+          </div>
+          <div
+            id="route-info-extra"
+            class="route-info-extra"
+            :class="{ expanded: infoExpanded }"
+            :inert="!infoExpanded"
+            :aria-hidden="!infoExpanded"
+          >
+            <div>
+              <dl>
+                <dt>影像匹配</dt><dd>{{ usableImage ? '本地影像已匹配' : '独立轨迹视图' }}</dd>
+                <template v-if="usableImage">
+                  <dt>影像来源</dt><dd>{{ usableImage.source }}</dd>
+                  <dt>成像日期</dt><dd>{{ usableImage.acquired_on || '暂无' }}</dd>
+                  <dt>空间分辨率</dt><dd>{{ usableImage.resolution_m }} m</dd>
+                </template>
+                <template v-else>
+                  <dt>说明</dt><dd>{{ imageStatus }}</dd>
+                </template>
+              </dl>
+            </div>
+          </div>
+        </aside>
+        <div
+          v-if="usableImage"
+          class="imagery-backdrop"
+          aria-hidden="true"
+          :style="{ backgroundImage: `url(${usableImage.url})` }"
+        />
         <svg
           :viewBox="viewport"
           preserveAspectRatio="xMidYMid meet"
@@ -212,7 +268,19 @@ onMounted(async () => {
             class="route-core"
             :data-segment="path.index"
             :d="path.path"
-          /></g>
+          /><circle
+            v-for="segment in singlePoints"
+            :key="`single-${segment.segment_index}`"
+            class="route-single-point"
+            :data-segment="segment.segment_index"
+            :cx="x(segment.coordinates[0][0])"
+            :cy="y(segment.coordinates[0][1])"
+            :r="5 * view.w / 1000"
+            fill="#F7AA4B"
+            stroke="#273A30"
+            stroke-width="2"
+            vector-effect="non-scaling-stroke"
+          ><title>第 {{ segment.segment_index + 1 }} 段：单点轨迹</title></circle></g>
           <g
             v-if="ends && showTrack"
             class="real-markers"
@@ -269,8 +337,8 @@ onMounted(async () => {
             :cx="x(selected.lon)"
             :cy="y(selected.lat)"
             :r="7 * view.w / 1000"
-            fill="white"
-            stroke="#E88949"
+            fill="#11BFD2"
+            stroke="white"
             stroke-width="3"
             vector-effect="non-scaling-stroke"
           />
@@ -307,10 +375,6 @@ onMounted(async () => {
             ⌖
           </button>
         </div>
-        <label class="route-track-toggle"><input
-          v-model="showTrack"
-          type="checkbox"
-        > 显示轨迹</label>
         <div
           class="map-selection"
           aria-live="polite"
@@ -325,7 +389,7 @@ onMounted(async () => {
           {{ mapNotice }}
         </div>
         <div class="route-map-credit">
-          {{ imageStatus }}<br>二维等比例显示 / {{ (1000 / view.w).toFixed(1) }}×
+          二维等比例显示 / {{ (1000 / view.w).toFixed(1) }}×<span v-if="usableImage"> · 模糊延展仅为装饰，不参与定位</span>
         </div>
       </section>
       <section
@@ -356,25 +420,24 @@ onMounted(async () => {
               class="route-chart-tabs"
               aria-label="图表模式"
             >
-              <h3>沿线起伏</h3><div>
+              <h3>沿线起伏</h3><div aria-label="至少开启一个图层">
                 <button
-                  :class="{ active: tab === 'combined' }"
-                  :aria-pressed="tab === 'combined'"
-                  @click="tab = 'combined'"
+                  role="switch"
+                  :aria-checked="elevation"
+                  :aria-disabled="elevation && !slope"
+                  :class="{ active: elevation }"
+                  @click="toggleLayer('elevation')"
                 >
-                  叠加
-                </button><button
-                  :class="{ active: tab === 'elevation' }"
-                  :aria-pressed="tab === 'elevation'"
-                  @click="tab = 'elevation'"
+                  高程
+                </button>
+                <button
+                  role="switch"
+                  :aria-checked="slope"
+                  :aria-disabled="slope && !elevation"
+                  :class="{ active: slope }"
+                  @click="toggleLayer('slope')"
                 >
-                  仅高程
-                </button><button
-                  :class="{ active: tab === 'slope' }"
-                  :aria-pressed="tab === 'slope'"
-                  @click="tab = 'slope'"
-                >
-                  仅坡度
+                  坡度
                 </button>
               </div>
             </div>
@@ -399,7 +462,41 @@ onMounted(async () => {
         </div>
         <details class="quality-details">
           <summary>详细指标与数据质量 <span>有效高程 {{ route.analysis.elevation_coverage_pct.toFixed(1) }}%</span></summary><div class="quality-content">
-            <dl><div><dt>平均绝对坡度</dt><dd>{{ percent(route.analysis.slope_summary.mean_abs_slope_pct) }}</dd></div><div><dt>最大绝对坡度</dt><dd>{{ percent(route.analysis.slope_summary.max_abs_slope_pct) }}</dd></div><div><dt>海拔落差</dt><dd>{{ metres(route.analysis.elevation_range_m) }}</dd></div><div><dt>有效高程样点覆盖率</dt><dd>{{ route.analysis.elevation_coverage_pct.toFixed(2) }}%</dd></div></dl><div class="key-mileages">
+            <dl>
+              <div>
+                <dt>
+                  平均绝对坡度<MetricHelp
+                    label="平均绝对坡度"
+                    explanation="反映有效路段整体起伏有多陡，不区分上坡和下坡。"
+                    calculation="同段有效区间的绝对坡度乘水平长度后求和，再除以有效区间总长度；坡度为高差除以水平距离的百分比，保留两位小数。"
+                  />
+                </dt><dd>{{ percent(route.analysis.slope_summary.mean_abs_slope_pct) }}</dd>
+              </div><div>
+                <dt>
+                  最大绝对坡度<MetricHelp
+                    label="最大绝对坡度"
+                    explanation="有效分析区间中最陡的一段，不能直接视为可靠路面坡度。"
+                    calculation="取有效区间坡度绝对值的最大值；来自重采样与中值滤波后的高程，可能受 GPS 噪声或短末端区间影响。"
+                  />
+                </dt><dd>{{ percent(route.analysis.slope_summary.max_abs_slope_pct) }}</dd>
+              </div><div>
+                <dt>
+                  海拔落差<MetricHelp
+                    label="海拔落差"
+                    explanation="本次分析中最高与最低位置的高度差，不是累计爬升。"
+                    calculation="处理后剖面的最高有效高程减最低有效高程，单位米；不是原始 GPS 点的直接极差。"
+                  />
+                </dt><dd>{{ metres(route.analysis.elevation_range_m) }}</dd>
+              </div><div>
+                <dt>
+                  有效高程样点覆盖率<MetricHelp
+                    label="有效高程样点覆盖率"
+                    explanation="表示分析样点中有多少具有可用高程，不代表这些高程有多准确。"
+                    calculation="有效高程剖面样点数除以全部剖面样点数乘 100%；不是原始点比例，也不是有效坡度距离比例。"
+                  />
+                </dt><dd>{{ route.analysis.elevation_coverage_pct.toFixed(2) }}%</dd>
+              </div>
+            </dl><div class="key-mileages">
               <template
                 v-for="(point, key) in { '最大有效上坡': route.analysis.slope_summary.max_uphill_point, '最大有效下坡': route.analysis.slope_summary.max_downhill_point }"
                 :key="key"
@@ -413,16 +510,30 @@ onMounted(async () => {
                   {{ key }}不可用：没有对应有效区间。
                 </p>
               </template>
-            </div><p>距离为 WGS84 椭球水平测地线；每段独立 {{ route.analysis.parameters.spacing_m }} m 重采样和 5 点中值滤波。单次相邻高差 ≥ {{ route.analysis.parameters.climb_threshold_m }} m 才计入爬升/下降，不累计阈值以下的连续缓坡变化。极值来自处理后剖面。</p><p>平均坡度为有效区间绝对坡度按水平距离加权；最大坡度为有效区间绝对值最大值。圆环分母为有效坡度水平距离，高程覆盖率为有效样点数占比；不含高程区间不视为平路。垂直基准：{{ route.analysis.vertical_datum }}。</p><ul>
-              <li
-                v-for="warning in route.analysis.warnings"
-                :key="warning"
-              >
-                {{ warning }}
-              </li><li v-if="pointsError">
-                {{ pointsError }}
-              </li>
-            </ul><p>{{ imageStatus }}。影像来源与许可详见本地 data/SOURCES.md。分析不提供实时导航或安全保障。</p>
+            </div><div class="quality-groups">
+              <section>
+                <h4>计算口径</h4><ul>
+                  <li>距离：WGS84 椭球水平测地线，不是坡面长度。</li>
+                  <li>每段独立 {{ route.analysis.parameters.spacing_m }} m 重采样、5 点中值滤波；极值来自处理后剖面。</li>
+                  <li>单次相邻高差 ≥ {{ route.analysis.parameters.climb_threshold_m }} m 才计入爬升/下降；不累计阈值以下的连续缓坡变化。</li>
+                  <li>上坡 ≥ +5%，下坡 ≤ −5%，其余为平路；分类使用保留两位小数的坡度。</li>
+                  <li>分类距离按有效区间水平长度累加，圆环分母为有效坡度总距离。缺失区间不视为平路，跨段不连线、不计段间距离。</li>
+                </ul>
+              </section>
+              <section><h4>数据质量</h4><p>高程来源：{{ route.analysis.elevation_source }}。垂直基准：{{ route.analysis.vertical_datum }}。</p><p>覆盖率只描述可用程度，不代表精度。缺失样点保持空值、对应区间不计算坡度；滤波不等于消除全部噪声。</p><p>{{ imageStatus }}。影像来源与许可详见本地 data/SOURCES.md。</p></section>
+              <section>
+                <h4>异常值与限制</h4><p>局部绝对坡度超过 60% 时提示复核；GPS 高程噪声和不足采样间距的末端区间可能放大坡度，不能未经验证就解释为真实地形。</p><ul>
+                  <li
+                    v-for="warning in route.analysis.warnings"
+                    :key="warning"
+                  >
+                    {{ warning }}
+                  </li><li v-if="pointsError">
+                    {{ pointsError }}
+                  </li>
+                </ul><p>分析不提供实时导航或安全保障。</p>
+              </section>
+            </div>
           </div>
         </details>
       </section>

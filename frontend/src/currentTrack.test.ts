@@ -40,4 +40,19 @@ describe('唯一当前轨迹状态', () => {
     await a
     expect(state.route.value?.name).toBe('B')
   })
+  it('正确读取空段、Point 和 LineString，保留段号且不连接独立点', async () => {
+    vi.mocked(getTrack).mockResolvedValue({ ...geometry('mixed'), features: [
+      { type: 'Feature', properties: { segment_index: 0, point_count: 0 }, geometry: null },
+      { type: 'Feature', properties: { segment_index: 1, point_count: 1 }, geometry: { type: 'Point', coordinates: [0, 0, 100] } },
+      { type: 'Feature', properties: { segment_index: 2, point_count: 2 }, geometry: { type: 'LineString', coordinates: [[1, 1], [1.001, 1]] } },
+    ] })
+    vi.mocked(getAnalysis).mockResolvedValue({ distance_m: 111 } as Awaited<ReturnType<typeof getAnalysis>>)
+    const state = createCurrentTrack()
+    await state.load('mixed')
+    expect(state.route.value?.segments).toEqual([
+      { segment_index: 0, coordinates: [] }, { segment_index: 1, coordinates: [[0, 0]] },
+      { segment_index: 2, coordinates: [[1, 1], [1.001, 1]] },
+    ])
+    expect(state.error.value).toBe('')
+  })
 })

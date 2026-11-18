@@ -87,3 +87,27 @@ def test_invalid_imagery_metadata_has_understandable_fallback(tmp_path, monkeypa
     response = client.get('/api/route-imagery')
     assert response.status_code == 409
     assert response.json()['code'] == 'IMAGERY_METADATA_INVALID'
+
+
+def test_empty_single_and_multiple_points_use_valid_geometry_and_keep_segments():
+    data = b'<gpx><trk><trkseg/><trkseg><trkpt lat="0" lon="0"><ele>100</ele></trkpt></trkseg><trkseg><trkpt lat="1" lon="1"/><trkpt lat="1" lon="1.001"/></trkseg></trk></gpx>'
+    info = client.post('/api/tracks/import', files={'file': ('mixed.gpx', data)}).json()
+    assert info['segments'] == 3
+    result = client.get(f"/api/tracks/{info['track_id']}").json()
+    features = result['features']
+    assert [f['properties']['segment_index'] for f in features] == [0, 1, 2]
+    assert [f['properties']['point_count'] for f in features] == [0, 1, 2]
+    assert features[0]['geometry'] is None
+    assert features[1]['geometry'] == {'type': 'Point', 'coordinates': [0, 0, 100]}
+    assert features[2]['geometry'] == {'type': 'LineString', 'coordinates': [[1, 1], [1.001, 1]]}
+    analysis = client.get(f"/api/tracks/{info['track_id']}/analysis").json()
+    assert 110 < analysis['distance_m'] < 112
+    assert {p['segment_index'] for p in analysis['profile']} == {1, 2}
+
+
+def test_invalid_coordinate_split_returns_points_without_a_false_line():
+    data = b'<gpx><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="99" lon="1"/><trkpt lat="0" lon="2"/></trkseg></trk></gpx>'
+    info = client.post('/api/tracks/import', files={'file': ('broken.gpx', data)}).json()
+    result = client.get(f"/api/tracks/{info['track_id']}").json()
+    assert [f['geometry']['type'] for f in result['features']] == ['Point', 'Point']
+    assert client.get(f"/api/tracks/{info['track_id']}/analysis").json()['distance_m'] == 0

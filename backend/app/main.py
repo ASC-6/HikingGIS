@@ -151,7 +151,10 @@ def get_track(track_id: str):
         raise HTTPException(status_code=404, detail={"code": "TRACK_NOT_FOUND", "message": "轨迹不存在，请重新导入", "details": {}})
     features = []
     for index, segment in enumerate(track["segments"]):
-        features.append({"type": "Feature", "properties": {"segment_index": index, "point_count": len(segment)}, "geometry": {"type": "LineString", "coordinates": [[p["lon"], p["lat"]] if p["elevation_m"] is None else [p["lon"], p["lat"], p["elevation_m"]] for p in segment]}})
+        coordinates = [[p["lon"], p["lat"]] if p["elevation_m"] is None else [p["lon"], p["lat"], p["elevation_m"]] for p in segment]
+        # RFC 7946: retain an empty segment as a Feature with null geometry.
+        geometry = None if not coordinates else {"type": "Point", "coordinates": coordinates[0]} if len(coordinates) == 1 else {"type": "LineString", "coordinates": coordinates}
+        features.append({"type": "Feature", "properties": {"segment_index": index, "point_count": len(segment)}, "geometry": geometry})
     return {"track_id": track_id, "type": "FeatureCollection", "features": features, "metadata": {"name": track["name"], "start_time": track["start_time"], "end_time": track["end_time"], "waypoints": track["waypoints"], "point_count": track["point_count"], "segment_count": len(features), "bounds": track["bounds"], "warnings": track["warnings"], "crs": "EPSG:4326", "elevation_source": "GPX GPS"}}
 
 
