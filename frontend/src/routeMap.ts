@@ -49,8 +49,8 @@ export function mapHeight(bounds: MapBounds, width = 1000): number {
   return horizontal > 0 && vertical > 0 ? width * vertical / horizontal : width
 }
 
-export function zoomView(view: MapView, fullHeight: number, factor: number, anchorX = view.x + view.w / 2, anchorY = view.y + view.h / 2): MapView {
-  const w = Math.max(125, Math.min(1000, view.w * factor))
+export function zoomView(view: MapView, fullHeight: number, factor: number, anchorX = view.x + view.w / 2, anchorY = view.y + view.h / 2, minimumWidth = 125): MapView {
+  const w = Math.max(minimumWidth, Math.min(1000, view.w * factor))
   const h = w * fullHeight / 1000
   const x = anchorX - (anchorX - view.x) * w / view.w
   const y = anchorY - (anchorY - view.y) * h / view.h

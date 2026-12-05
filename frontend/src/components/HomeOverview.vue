@@ -186,12 +186,12 @@ function number(value: number | null | undefined, digits = 0) {
         </article>
         <article class="home-module-card home-compact-card">
           <div class="home-card-heading">
-            <h3>景观评价</h3><span class="home-status">开发中</span>
-          </div><p>景观评价功能尚未开放。</p><button
+            <h3>景观分析</h3><span class="home-status">本地分析</span>
+          </div><p>查看地形因子、视域和路线走廊土地覆盖。</p><button
             class="home-module-link"
-            disabled
+            @click="emit('navigate', '景观分析')"
           >
-            暂不可用
+            打开景观分析
           </button>
         </article>
         <article class="home-module-card home-compact-card">

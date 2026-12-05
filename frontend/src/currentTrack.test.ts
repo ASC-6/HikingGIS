@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCurrentTrack } from './currentTrack'
-import { getAnalysis, getTrack, importGpx } from './api'
-vi.mock('./api', () => ({ getAnalysis: vi.fn(), getTrack: vi.fn(), importGpx: vi.fn() }))
+import { ApiError, getAnalysis, getRouteSession, getTrack, importGpx } from './api'
+vi.mock('./api', async importOriginal => ({
+  ...await importOriginal<typeof import('./api')>(),
+  getAnalysis: vi.fn(), getRouteSession: vi.fn(), getTrack: vi.fn(), importGpx: vi.fn(),
+}))
 const geometry = (id: string) => ({ track_id: id, type: 'FeatureCollection' as const, features: [], metadata: { name: id, start_time: null, end_time: null, bounds: { west: 0, east: 1, south: 0, north: 1 }, waypoints: [], point_count: 0, segment_count: 0, warnings: [] } })
 describe('唯一当前轨迹状态', () => {
   beforeEach(() => vi.resetAllMocks())
@@ -20,14 +23,47 @@ describe('唯一当前轨迹状态', () => {
   })
   it('后端重启 ID 失效，清除旧数据并提示重新导入', async () => {
     const storage = { getItem: () => 'expired', setItem: vi.fn(), removeItem: vi.fn() }
-    vi.mocked(getTrack).mockRejectedValue(new Error('轨迹不存在，请重新导入'))
-    vi.mocked(getAnalysis).mockRejectedValue(new Error('轨迹不存在，请重新导入'))
+    vi.mocked(getRouteSession).mockResolvedValue({ active: false })
     const state = createCurrentTrack(storage)
     await state.restore()
     expect(state.route.value).toBeNull()
     expect(state.currentTrackId.value).toBeNull()
     expect(state.error.value).toContain('重新导入')
     expect(storage.removeItem).toHaveBeenCalled()
+    await state.revalidate()
+    expect(getRouteSession).toHaveBeenCalledTimes(1)
+    expect(getTrack).not.toHaveBeenCalled()
+    expect(getAnalysis).not.toHaveBeenCalled()
+  })
+  it('有效会话从存储恢复，页面重新可见时保留现有路线；清空后刷新无请求', async () => {
+    let stored: string | null = 'A'
+    const storage = { getItem: () => stored, setItem: vi.fn(), removeItem: () => { stored = null } }
+    vi.mocked(getRouteSession).mockResolvedValue({ active: true })
+    vi.mocked(getTrack).mockResolvedValue(geometry('A'))
+    vi.mocked(getAnalysis).mockResolvedValue({ distance_m: 123 } as Awaited<ReturnType<typeof getAnalysis>>)
+    const state = createCurrentTrack(storage)
+    await state.restore()
+    expect(state.route.value?.name).toBe('A')
+    await state.revalidate()
+    expect(getTrack).toHaveBeenCalledTimes(1)
+    state.clear()
+    expect(state.route.value).toBeNull()
+    expect(state.error.value).toBe('')
+    await createCurrentTrack(storage).restore()
+    expect(getRouteSession).toHaveBeenCalledTimes(2)
+  })
+  it('非路线过期的错误保留浏览器选择，重启竞态的真 404 清理选择', async () => {
+    const storage = { getItem: () => 'A', setItem: vi.fn(), removeItem: vi.fn() }
+    const state = createCurrentTrack(storage)
+    vi.mocked(getRouteSession).mockRejectedValueOnce(new ApiError('服务异常', 503, 'UNAVAILABLE'))
+    await state.restore()
+    expect(state.error.value).toBe('服务异常')
+    expect(storage.removeItem).not.toHaveBeenCalled()
+    vi.mocked(getRouteSession).mockResolvedValueOnce({ active: true })
+    vi.mocked(getTrack).mockRejectedValueOnce(new ApiError('轨迹不存在', 404, 'TRACK_NOT_FOUND'))
+    await state.restore()
+    expect(state.error.value).toContain('会话已失效')
+    expect(storage.removeItem).toHaveBeenCalledOnce()
   })
   it('较旧异步响应不覆盖新路线', async () => {
     let resolveA!: (value: ReturnType<typeof geometry>) => void

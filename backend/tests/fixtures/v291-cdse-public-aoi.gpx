@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HikingGIS synthetic public-area probe" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>慕尼黑公开区域合成线段（验收用）</name>
+    <trkseg>
+      <trkpt lat="48.145" lon="11.592"/>
+      <trkpt lat="48.149" lon="11.598"/>
+    </trkseg>
+  </trk>
+</gpx>

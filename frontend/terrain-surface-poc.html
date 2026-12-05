@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>局部真实地表 PoC</title>
+<style>html,body{height:100%;margin:0;font:14px sans-serif}#map{height:80%;width:100%}pre{white-space:pre-wrap;margin:8px}</style></head>
+<body><div id="map"></div><button id="reset" type="button">复位视角</button><pre id="status">正在加载本地 TIN 表面…</pre>
+<script type="module">
+import * as C from 'cesium';
+import 'cesium/Build/Cesium/Widgets/widgets.css';
+import { parseTin } from './src/tinLayer.ts';
+const status = document.getElementById('status');
+try {
+  const stride = new URLSearchParams(location.search).get('stride');
+  let tin;
+  if (stride === '1' || stride === '3') {
+    const response = await fetch(`http://127.0.0.1:18003/dem-grid-stride-${stride}.json`);
+    if (!response.ok) throw new Error('本地 DEM 网格产品不可用');
+    const data = await response.json();
+    if (data.format !== 'hikinggis-dem-grid-v1' || data.vertical_datum !== 'WGS84 ellipsoidal height, metres') throw new Error('DEM 网格格式或垂直基准无效');
+    tin = {vertices:data.vertices, triangles:data.triangles, stats:{vertexCount:data.vertices.length,triangleCount:data.triangles.length}};
+  } else {
+    const responses = await Promise.all(['/api/terrain/tin', '/api/terrain/tin/metadata'].map(path => fetch(`http://127.0.0.1:18002${path}`)));
+    if (responses.some(response => !response.ok)) throw new Error('本地 TIN 接口不可用');
+    const [data, metadata] = await Promise.all(responses.map(response => response.json()));
+    tin = parseTin(data, metadata);
+  }
+  const positions = new Float64Array(tin.vertices.length * 3);
+  tin.vertices.forEach(([lon, lat, height], index) => {
+    const point = C.Cartesian3.fromDegrees(lon, lat, height);
+    positions.set([point.x, point.y, point.z], index * 3);
+  });
+  const attributes = new C.GeometryAttributes();
+  attributes.position = new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE, componentsPerAttribute:3, values:positions});
+  const geometry = C.GeometryPipeline.computeNormal(new C.Geometry({attributes, indices:Uint32Array.from(tin.triangles.flat()), primitiveType:C.PrimitiveType.TRIANGLES, boundingSphere:C.BoundingSphere.fromVertices(Array.from(positions))}));
+  const viewer = new C.Viewer('map', {baseLayer:false, baseLayerPicker:false, geocoder:false, animation:false, timeline:false, navigationHelpButton:false, homeButton:false, sceneModePicker:false, fullscreenButton:false, terrainProvider:new C.EllipsoidTerrainProvider()});
+  viewer.scene.globe.show = false;
+  viewer.scene.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry, attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString('#8aa777'))}}), appearance:new C.PerInstanceColorAppearance({flat:false, translucent:false, closed:false}), asynchronous:false}));
+  const bounds = tin.vertices.reduce((b,[lon,lat]) => [Math.min(b[0],lon),Math.min(b[1],lat),Math.max(b[2],lon),Math.max(b[3],lat)], [180,90,-180,-90]);
+  function resetView() {
+    viewer.camera.lookAt(C.Cartesian3.fromDegrees((bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2,1000),new C.HeadingPitchRange(0,C.Math.toRadians(-35),15000));
+    viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
+  }
+  document.getElementById('reset').addEventListener('click', resetView);
+  window.addEventListener('pagehide', () => { if (!viewer.isDestroyed()) viewer.destroy(); }, {once:true});
+  resetView();
+  status.textContent = `${stride ? `DEM 网格，步长 ${stride} 像元` : 'DEM 派生稀疏 TIN 三角面'}：${tin.stats.vertexCount} 顶点 / ${tin.stats.triangleCount} 三角形；WGS84 椭球高（米）；范围外无地表。此 PoC 不代表 GPX 贴地或地形融合验收。`;
+} catch (error) { status.textContent = `局部表面加载失败：${error?.message || error}`; }
+</script></body></html>

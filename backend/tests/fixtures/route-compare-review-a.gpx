@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HikingGIS synthetic review" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>合成路线 A</name>
+    <trkseg>
+      <trkpt lat="27.4100" lon="114.1600"><ele>100</ele></trkpt>
+      <trkpt lat="27.4100" lon="114.1610"><ele>110</ele></trkpt>
+      <trkpt lat="27.4100" lon="114.1620"><ele>105</ele></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="27.4100" lon="114.1630"><ele>105</ele></trkpt>
+      <trkpt lat="27.4100" lon="114.1640"><ele>125</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -15,14 +15,33 @@ try {
   const viewer = new C.Viewer('map', {terrainProvider:provider, baseLayer:false, baseLayerPicker:false, geocoder:false, animation:false, timeline:false});
   const imagery = await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl('Assets/Textures/NaturalEarthII/'), {maximumLevel:2});
   viewer.imageryLayers.addImageryProvider(imagery);
+  const hillshadeResponse = await fetch(`${url}hillshade.metadata.json`);
+  if (!hillshadeResponse.ok) throw new Error('本地晕渲元数据不可用');
+  const hillshade = await hillshadeResponse.json();
+  const [hw, hs, he, hn] = hillshade.bounds_wgs84;
+  const hillshadeProvider = await C.SingleTileImageryProvider.fromUrl(`${url}hillshade.png`, {
+    rectangle: C.Rectangle.fromDegrees(hw, hs, he, hn),
+  });
+  viewer.imageryLayers.addImageryProvider(hillshadeProvider);
   const errors = [];
   provider.errorEvent.addEventListener(error => {errors.push(error.message); write(`地形错误: ${error.message}`)});
   viewer.scene.globe.tileLoadProgressEvent.addEventListener(count => {document.title = `地形加载中: ${count}`});
-  viewer.camera.setView({destination:C.Cartesian3.fromDegrees((w+e)/2, (s+n)/2-0.06, 18000), orientation:{heading:0,pitch:C.Math.toRadians(-35),roll:0}});
+  // Point the camera at the local DEM instead of aiming past it from high altitude.
+  viewer.camera.lookAt(C.Cartesian3.fromDegrees((w+e)/2, (s+n)/2, 1000),
+    new C.HeadingPitchRange(0, C.Math.toRadians(-45), 18000));
+  viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
   status.textContent = '实验地形提供器已创建；运行采样检查';
   const boundary = 180 / 2048 * Math.ceil((w+180)/(180/2048))-180;
   const locations = [C.Cartographic.fromDegrees((w+e)/2,(s+n)/2), C.Cartographic.fromDegrees(w-0.01,(s+n)/2), C.Cartographic.fromDegrees(boundary-0.00001,(s+n)/2), C.Cartographic.fromDegrees(boundary+0.00001,(s+n)/2)];
-  const results = await C.sampleTerrainMostDetailed(provider, locations, true);
+  // Cartographic.fromDegrees defaults height to zero. Cesium keeps the original
+  // height when no triangle covers a point, so never interpret that default as data.
+  for (const point of locations) point.height = undefined;
+  const inside = locations.filter(p => {
+    const lon = C.Math.toDegrees(p.longitude), lat = C.Math.toDegrees(p.latitude);
+    return lon >= w && lon <= e && lat >= s && lat <= n;
+  });
+  await C.sampleTerrainMostDetailed(provider, inside, true);
+  const results = locations;
   write(`中心 / 范围外 / 边界两侧高度（米）：${results.map(p => Number.isFinite(p.height) ? p.height.toFixed(3) : '无有效值').join(' / ')}`);
   write(`边界两侧差值（米）：${Number.isFinite(results[2].height) && Number.isFinite(results[3].height) ? Math.abs(results[2].height-results[3].height).toFixed(3) : '不可用'}`);
   write(`当前地形错误数：${errors.length}；此页不读取 GPX`);

@@ -1,0 +1,1 @@
+"""Local GeoPackage catalogue primitives."""

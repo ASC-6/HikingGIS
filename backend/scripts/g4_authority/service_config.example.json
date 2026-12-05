@@ -1,0 +1,10 @@
+{
+  "service_sid": "<resolve and verify the dedicated service SID during approved Phase B>",
+  "client_sids": [
+    "<approved Windows client SID>"
+  ],
+  "approver_sids": [
+    "<approved elevated approver SID>"
+  ],
+  "ledger_path": "<protected absolute service-only ledger path>"
+}
