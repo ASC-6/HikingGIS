@@ -1,0 +1,13 @@
+.........................................................                [100%]
+============================== warnings summary ===============================
+backend\.deps\starlette\testclient.py:51
+  E:\1HikingGIS\backend\.deps\starlette\testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+backend/tests/test_surface_api.py::test_surface_reuse_elevation_and_integrity
+backend/tests/test_terrain_route_api.py::test_candidates_use_registered_raster_mask_and_verify_hash
+  E:\1HikingGIS\backend\.deps\rasterio\warp.py:98: RasterioDeprecationWarning: The antimeridian_cutting and antimeridian_offset parameters are deprecated and no longer have any effect.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+57 passed, 4 deselected, 3 warnings in 19.75s

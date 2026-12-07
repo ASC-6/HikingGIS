@@ -1,0 +1,44 @@
+........................................................................ [ 15%]
+........................................................................ [ 31%]
+........................................................................ [ 46%]
+........................................................................ [ 62%]
+........................................................................ [ 78%]
+.......................F................................................ [ 93%]
+.............................                                            [100%]
+================================== FAILURES ===================================
+_________________ test_dpapi_ciphertext_and_new_service_read __________________
+backend\tests\test_sentinel_auth.py:160: in test_dpapi_ciphertext_and_new_service_read
+    vault.write(FIXTURE_REFRESH)
+backend\app\sentinel_auth.py:86: in write
+    protected = dpapi(json.dumps({'refresh': token, 'expires': expires}).encode(), encrypt=True)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend\app\sentinel_auth.py:43: in dpapi
+    raise OSError('Windows DPAPI operation failed')
+E   OSError: Windows DPAPI operation failed
+============================== warnings summary ===============================
+backend\.deps\starlette\testclient.py:51
+  E:\1HikingGIS\backend\.deps\starlette\testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+backend/tests/catalog/test_api.py::test_register_local_dem_from_actual_mask_and_reject_path_escape
+backend/tests/catalog/test_ingest.py::test_register_mask_footprint_without_modifying_raster
+backend/tests/test_surface_api.py::test_surface_reuse_elevation_and_integrity
+backend/tests/test_terrain_route_api.py::test_candidates_use_registered_raster_mask_and_verify_hash
+  E:\1HikingGIS\backend\.deps\rasterio\warp.py:98: RasterioDeprecationWarning: The antimeridian_cutting and antimeridian_offset parameters are deprecated and no longer have any effect.
+    warnings.warn(
+
+backend/tests/test_landcover_area.py::test_geodesic_area_and_transparent_unknowns
+backend/tests/test_sentinel_workbench.py::test_scope_confirmation_download_process_and_manifest
+  E:\1HikingGIS\backend\.deps\rasterio\io.py:141: NotGeoreferencedWarning: Dataset has no geotransform, gcps, or rpcs. The identity matrix will be returned.
+    rd = DatasetReader(mempath, driver=driver, sharing=sharing, thread_safe=thread_safe, **kwargs)
+
+backend/tests/test_prepare_fabdem.py::test_bilinear_point_centered_grid
+backend/tests/test_prepare_fabdem.py::test_bilinear_point_centered_grid
+backend/tests/test_prepare_fabdem.py::test_bilinear_point_centered_grid
+  E:\1HikingGIS\backend\scripts\prepare_fabdem.py:32: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = (~grid.transform) * (lon, lat)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_sentinel_auth.py::test_dpapi_ciphertext_and_new_service_read
+1 failed, 460 passed, 9 deselected, 10 warnings in 95.99s (0:01:35)

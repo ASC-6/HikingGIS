@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "chunkedViewshedFallback": true,
+      "drawLayers": 9,
+      "chunkedCorridorFallback": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "chunkedViewshedFallback": true,
+      "drawLayers": 9,
+      "chunkedCorridorFallback": true
+    }
+  ],
+  "browserBlocked": [],
+  "fixtureBlocked": [],
+  "localAssetErrors": [],
+  "consoleErrors": [],
+  "browser": "Chrome/158.0.8127.108",
+  "status": "PASSED"
+}

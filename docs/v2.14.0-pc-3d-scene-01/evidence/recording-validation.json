@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "recording": {
+        "frames": 212,
+        "bytes": 1299236,
+        "recordedAt": "2026-12-07T02:27:40.139Z",
+        "file": "scene-interactions-1366x768.mp4"
+      },
+      "fileVerification": {
+        "resolution": [
+          1366,
+          768
+        ],
+        "fps": 16.0,
+        "encodedFrames": 410,
+        "durationSeconds": 25.62,
+        "sha256": "600048e64fe090f232be3b599bddfc492923d4d7a18dfc43eb03620a43323aa6",
+        "decode": "PASSED"
+      }
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "recording": {
+        "frames": 174,
+        "bytes": 2038540,
+        "recordedAt": "2026-12-07T02:27:40.139Z",
+        "file": "scene-interactions-1920x1080.mp4"
+      },
+      "fileVerification": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "fps": 16.0,
+        "encodedFrames": 447,
+        "durationSeconds": 27.94,
+        "sha256": "efa47dbac4f6d63f363530237720680f59d59af7726b29d8c79b8ddbed5831b1",
+        "decode": "PASSED"
+      }
+    }
+  ],
+  "browserBlocked": [],
+  "fixtureBlocked": [],
+  "localAssetErrors": [],
+  "consoleErrors": [],
+  "browser": "Chrome/158.0.8127.108",
+  "status": "PASSED"
+}

@@ -1,0 +1,71 @@
+{
+  "results": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "viewshedWithoutRoute": true,
+      "noDemDisabled": true,
+      "layout": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "view": 449.28125,
+        "chart": 169.71875,
+        "panel": 222.71875,
+        "panelBottom": 757,
+        "viewBottom": 534.28125,
+        "sidebarOverflow": "auto"
+      },
+      "viewshedSessionSavedOpacityAndImagery": true,
+      "corridor": true,
+      "losStates": [
+        "可见",
+        "不可见",
+        "无法判断"
+      ],
+      "flightPlayPauseSeekAndReducedMotion": true,
+      "routeComparisonAndRemotePage": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "viewshedWithoutRoute": true,
+      "noDemDisabled": true,
+      "layout": {
+        "viewport": [
+          1920,
+          1080
+        ],
+        "overflow": 0,
+        "view": 732,
+        "chart": 199,
+        "panel": 252,
+        "panelBottom": 1069,
+        "viewBottom": 817,
+        "sidebarOverflow": "auto"
+      },
+      "viewshedSessionSavedOpacityAndImagery": true,
+      "corridor": true,
+      "losStates": [
+        "可见",
+        "不可见",
+        "无法判断"
+      ],
+      "flightPlayPauseSeekAndReducedMotion": true,
+      "routeComparisonAndRemotePage": true
+    }
+  ],
+  "browserBlocked": [],
+  "fixtureBlocked": [],
+  "localAssetErrors": [],
+  "consoleErrors": [],
+  "browser": "Chrome/158.0.8127.108",
+  "cancelledLocalRequests": 2,
+  "status": "PASSED"
+}

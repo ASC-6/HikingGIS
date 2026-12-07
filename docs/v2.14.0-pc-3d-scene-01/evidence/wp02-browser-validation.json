@@ -1,0 +1,112 @@
+{
+  "results": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "referenceCameraHeight": 2358,
+      "referenceRuns": 2,
+      "referenceLayout": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "view": 449.28125,
+        "chart": 169.71875,
+        "panel": 222.71875,
+        "panelBottom": 757,
+        "viewBottom": 534.28125,
+        "sidebarOverflow": "auto"
+      },
+      "referenceBothDirections": true,
+      "profileModesAndCollapse": true,
+      "terrainCameraHeight": 2358,
+      "terrainLayout": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "view": 449.28125,
+        "chart": 169.71875,
+        "panel": 222.71875,
+        "panelBottom": 757,
+        "viewBottom": 534.28125,
+        "sidebarOverflow": "auto"
+      },
+      "colors": [
+        "#58b8d5",
+        "#69c49a",
+        "#929b96",
+        "#e6a04d"
+      ],
+      "featureNames": [
+        "最高点",
+        "最低点",
+        "最大上坡点",
+        "最大下坡点"
+      ],
+      "terrainBothDirections": true,
+      "terrainQuery": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "referenceCameraHeight": 2358,
+      "referenceRuns": 2,
+      "referenceLayout": {
+        "viewport": [
+          1920,
+          1080
+        ],
+        "overflow": 0,
+        "view": 732,
+        "chart": 199,
+        "panel": 252,
+        "panelBottom": 1069,
+        "viewBottom": 817,
+        "sidebarOverflow": "auto"
+      },
+      "referenceBothDirections": true,
+      "profileModesAndCollapse": true,
+      "terrainCameraHeight": 2358,
+      "terrainLayout": {
+        "viewport": [
+          1920,
+          1080
+        ],
+        "overflow": 0,
+        "view": 732,
+        "chart": 199,
+        "panel": 252,
+        "panelBottom": 1069,
+        "viewBottom": 817,
+        "sidebarOverflow": "auto"
+      },
+      "colors": [
+        "#58b8d5",
+        "#69c49a",
+        "#929b96",
+        "#e6a04d"
+      ],
+      "featureNames": [
+        "最高点",
+        "最低点",
+        "最大上坡点",
+        "最大下坡点"
+      ],
+      "terrainBothDirections": true,
+      "terrainQuery": true
+    }
+  ],
+  "browserBlocked": [],
+  "fixtureBlocked": [],
+  "localAssetErrors": [],
+  "consoleErrors": [],
+  "browser": "Chrome/158.0.8127.108",
+  "status": "PASSED"
+}
