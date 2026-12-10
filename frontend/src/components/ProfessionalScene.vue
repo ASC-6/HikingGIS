@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
-import { ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, HeadingPitchRange, Matrix4, Math as CesiumMath, type Entity, type ImageryLayer, type Viewer } from 'cesium'
+import { ArcType, BoundingSphere, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, HeadingPitchRange, Matrix4, Math as CesiumMath, Rectangle, type Entity, type ImageryLayer, type Viewer } from 'cesium'
 import { ApiError, getDemStatus, getTinData, getTerrainCandidates, getCatalogProducts, getDemSurface, getTerrainChunk, getDrapedTrack, queryTerrainElevation, createTerrainGrid, getLocalImagery, localImageryUrl, type DemCandidate, type DemStatus, type DrapedTrack, type LocalImageryStatus, type ProfilePoint } from '../api'
 import { createTinLayer, parseTin, type TinData } from '../tinLayer'
 import { createDemSurfaceLayer, parseDemSurface, type DemSurface } from '../demSurfaceLayer'
@@ -15,6 +15,7 @@ import { viewshedObserver } from '../landscapeLayers'
 import { getViewpoints, type LineOfSightResult, type ViewpointFeature } from '../api'
 import { drawSightResult } from '../sceneLineOfSight'
 import { advanceFlightDistance, createFlightPath, flightDistanceForVertex, flightFrame, type FlightPath, type FlightSpeed } from '../sceneFlight'
+import { createSceneCameraIntent, showSceneProfileCursor } from '../sceneView'
 import { parseQueryCoordinates } from '../terrainCoordinates'
 import { createTexturedDemSurfaceLayer } from '../texturedDemSurfaceLayer'
 import DataCatalog from './DataCatalog.vue'
@@ -51,7 +52,7 @@ const tinStats = ref<TinData['stats'] | null>(null)
 const candidates = ref<DemCandidate[]>([])
 const matchMessage = ref('导入路线后可检查本地 DEM 覆盖。')
 const bufferM = ref(3000)
-const surfaceMessage = ref('请选择当前路线的本地 DEM，加载真实地表。')
+const surfaceDetails = ref('')
 const surfaceError = ref('')
 const surfaceLoading = ref(false)
 const gridLoading = ref(false)
@@ -80,6 +81,12 @@ const slopeLegend = [
 ]
 const selectedDatasetId = ref<string | null>(null)
 const selectedSourceHash = ref<string | null>(null)
+const terrainStatus = computed(() => {
+  if (surfaceError.value) return surfaceError.value
+  if (selectedDatasetId.value) return activeTrackId.value ? '本地 DEM 与贴地路线已加载。' : '本地 DEM 已加载。'
+  if (surfaceLoading.value) return '已匹配本地 DEM，正在加载地表。'
+  return matchMessage.value
+})
 const overlaySelection = shallowRef<SceneLandscapeResult | null>(sceneLandscapeSelection.value)
 const overlayVisible = ref(true)
 const overlayOpacity = ref(.65)
@@ -132,7 +139,7 @@ let routeModel: SceneRouteModel | undefined
 let drapedTrack: DrapedTrack | undefined
 let cursorPoint: Entity | undefined
 let cursorLine: Entity | undefined
-let cameraVersion = 0
+const cameraIntent = createSceneCameraIntent()
 let queryHandler: { destroy(): unknown } | undefined
 let imageryLayer: ReturnType<typeof createTexturedDemSurfaceLayer> | undefined
 let ellipsoidImagery: ImageryLayer | undefined
@@ -159,7 +166,7 @@ async function initialize() {
     controller.rotateEventTypes = C.CameraEventType.LEFT_DRAG
     controller.tiltEventTypes = [C.CameraEventType.RIGHT_DRAG, C.CameraEventType.MIDDLE_DRAG, C.CameraEventType.PINCH]
     controller.zoomEventTypes = [C.CameraEventType.WHEEL, C.CameraEventType.PINCH]
-    current.camera.setView({ destination: C.Cartesian3.fromDegrees(105, 30, 22000000) })
+    frameView(current, 0, true)
     current.scene.renderError.addEventListener(() => {
       error.value = '三维渲染失败，请检查浏览器硬件加速后重新进入本模块。二维路线分析仍可使用。'
       viewerReady.value = false
@@ -195,7 +202,10 @@ async function initialize() {
       if (action === 'route' && target && routeModel) {
         const point = pickedProfile(current.scene, event.position, target, routeModel)
         profilePanel.value?.open()
-        if (point) selectProfile(point, false, target.kind === 'feature' ? target.label : '')
+        if (point) {
+          if (target.kind === 'feature') cameraIntent.recordUserView()
+          selectProfile(point, false, target.kind === 'feature' ? target.label : '')
+        }
         else {
           activeFeatureLabel.value = ''
           selectedProfile.value = null
@@ -519,28 +529,32 @@ function cameraDuration(seconds: number) {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : seconds
 }
 
+function frameView(current: Viewer, duration: number, preferRoute = false) {
+  const route = currentTrack.route.value
+  const bounds = preferRoute ? route?.bounds ?? loadedBounds : loadedBounds ?? route?.bounds
+  if (!bounds) {
+    current.camera.flyTo({ destination: Cartesian3.fromDegrees(105, 30, 22000000), duration })
+    return
+  }
+  const tight = route && bounds === route.bounds && bounds.east - bounds.west > 180
+    ? BoundingSphere.fromPoints(route.segments.flatMap(segment => segment.coordinates.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat))))
+    : BoundingSphere.fromRectangle3D(Rectangle.fromDegrees(bounds.west, bounds.south, bounds.east, bounds.north))
+  const radius = Math.max(tight.radius, 500)
+  current.camera.flyToBoundingSphere(new BoundingSphere(tight.center, radius), {
+    offset: new HeadingPitchRange(0, CesiumMath.toRadians(-42), Math.max(radius * 2.7, 1350)), duration,
+  })
+  current.scene.requestRender()
+}
+
 function resetView() {
   if (!viewer || viewer.isDestroyed()) return
   pauseFlight()
-  const version = ++cameraVersion
-  void import('cesium').then(C => {
-    if (!disposed && version === cameraVersion && viewer && !viewer.isDestroyed()) {
-      const route = currentTrack.route.value
-      const bounds = loadedBounds ?? route?.bounds
-      if (!bounds) {
-        viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(105, 30, 22000000), duration: cameraDuration(.8) })
-        return
-      }
-      const tight = !loadedBounds && route && bounds.east - bounds.west > 180
-        ? C.BoundingSphere.fromPoints(route.segments.flatMap(segment => segment.coordinates.map(([lon, lat]) => C.Cartesian3.fromDegrees(lon, lat))))
-        : C.BoundingSphere.fromRectangle3D(C.Rectangle.fromDegrees(bounds.west, bounds.south, bounds.east, bounds.north))
-      const radius = Math.max(tight.radius, 500)
-      viewer.camera.flyToBoundingSphere(new C.BoundingSphere(tight.center, radius), {
-        offset: new C.HeadingPitchRange(0, C.Math.toRadians(-42), Math.max(radius * 2.7, 1350)), duration: cameraDuration(.8),
-      })
-      viewer.scene.requestRender()
-    }
-  })
+  frameView(viewer, cameraDuration(.8))
+}
+
+function frameRouteAutomatically(duration = cameraDuration(.8)) {
+  if (!viewer || viewer.isDestroyed() || !cameraIntent.allowsAutomaticFit()) return
+  frameView(viewer, duration, true)
 }
 
 function drawProfileCursor(fly = false) {
@@ -573,17 +587,12 @@ function drawProfileCursor(fly = false) {
   else cursorPoint.position = new ConstantPositionProperty(base)
   if (cursorLine.polyline?.positions instanceof ConstantProperty) cursorLine.polyline.positions.setValue([base, top])
   else if (cursorLine.polyline) cursorLine.polyline.positions = new ConstantProperty([base, top])
-  cursorPoint.show = cursorLine.show = true
+  cursorPoint.show = cursorLine.show = showSceneProfileCursor(flightActive.value, flightPerspective.value)
   current.scene.requestRender()
   if (fly) {
-    const version = ++cameraVersion
-    void import('cesium').then(C => {
-      if (disposed || current.isDestroyed() || version !== cameraVersion) return
-      const { heading, pitch } = current.camera
-      current.camera.flyToBoundingSphere(new C.BoundingSphere(base, 30), {
-        offset: new C.HeadingPitchRange(heading, pitch, 420), duration: cameraDuration(.65),
-      })
-      current.scene.requestRender()
+    const { heading, pitch } = current.camera
+    current.camera.flyToBoundingSphere(new BoundingSphere(base, 30), {
+      offset: new HeadingPitchRange(heading, pitch, 420), duration: cameraDuration(.65),
     })
   }
 }
@@ -663,7 +672,6 @@ function toggleFlight() {
   const path = flightPath.value
   if (!path || reduceFlight.value || losMode.value || !viewer || viewer.isDestroyed()) return
   if (flightDistance.value >= path.total) stopFlight()
-  cameraVersion++
   viewer.camera.cancelFlight()
   flightActive.value = flightPlaying.value = true
   flightTime = undefined
@@ -674,7 +682,6 @@ function toggleFlight() {
 function seekFlight(metres: number) {
   if (!Number.isFinite(metres) || !flightPath.value || !viewer || viewer.isDestroyed()) return
   pauseFlight()
-  cameraVersion++
   viewer.camera.cancelFlight()
   flightActive.value = true
   flightMessage.value = ''
@@ -690,6 +697,7 @@ function jumpFlight(mode: 'run' | 'kilometre') {
 }
 
 function selectFromChart(point: ProfilePoint) {
+  cameraIntent.recordUserView()
   const path = flightPath.value
   const match = flightActive.value && path && routeModel?.matchProfile(point)
   const distance = match && path ? flightDistanceForVertex(path, match.runIndex, match.vertexIndex) : undefined
@@ -706,7 +714,15 @@ function scenePointerDown(event: globalThis.PointerEvent) {
 
 function scenePointerMove(event: globalThis.PointerEvent) {
   if (!event.buttons) { pointerStart = undefined; return }
-  if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 4) pauseFlight()
+  if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 4) {
+    keepUserCameraView()
+  }
+}
+
+function keepUserCameraView() {
+  cameraIntent.recordUserView()
+  if (viewer && !viewer.isDestroyed()) viewer.camera.cancelFlight()
+  pauseFlight()
 }
 
 function sceneKey(event: globalThis.KeyboardEvent) {
@@ -733,6 +749,7 @@ function pauseBackgroundFlight() {
 }
 
 watch(flightPerspective, () => { if (flightActive.value) applyFlightPosition(flightDistance.value) })
+watch([flightActive, flightPerspective], () => drawProfileCursor())
 
 function routeFeatures(model: SceneRouteModel) {
   const features: SceneRouteFeature[] = []
@@ -801,6 +818,7 @@ async function focusRoutePoint(kind: 'highest' | 'lowest' | 'selected') {
     elevationMessage.value = '请先加载地形，并选择有坐标的路线点。'
     return
   }
+  cameraIntent.recordUserView()
   const version = surfaceVersion
   try {
     const [C, result] = await Promise.all([
@@ -835,7 +853,6 @@ function clearSurface(keepReference = false) {
   queryVersion++
   imageryRequest++
   imageryLoading.value = false
-  cameraVersion++
   if (!keepReference || !routeModel?.reference) {
     routeLayer?.dispose(); routeLayer = undefined
     routeModel = undefined; drapedTrack = undefined
@@ -851,6 +868,7 @@ function clearSurface(keepReference = false) {
   tinVisible.value = false; tinStats.value = null
   selectedDatasetId.value = null; selectedSourceHash.value = null
   surfaceVisible.value = false; surfaceLoading.value = false
+  surfaceDetails.value = ''
   elevationMessage.value = '点击三维场景查询已加载 DEM 的高程。'
   queryLongitude.value = ''; queryLatitude.value = ''
 }
@@ -860,7 +878,7 @@ async function loadSurface(datasetId: string, automatic = false) {
   clearSurface(true)
   showReferenceRoute()
   const version = surfaceVersion
-  surfaceLoading.value = true; surfaceError.value = ''; surfaceMessage.value = '正在校验并加载本地 DEM 网格…'
+  surfaceLoading.value = true; surfaceError.value = ''
   try {
     const [product, route] = await Promise.all([
       getDemSurface(datasetId),
@@ -912,14 +930,15 @@ async function loadSurface(datasetId: string, automatic = false) {
       ? `贴地采样：${route.sampling_method}，缺失 ${route.missing_count} 点。${route.cache_message || (route.cache_hit === true
         ? '已命中网格产品索引；贴地路线仍重新计算。' : route.cache_hit === false ? '已登记网格产品索引；贴地路线已重新计算。' : '')}`
       : '可以查看匹配的景观成果或查询地表高程。'
-    surfaceMessage.value = `已加载真实 DEM：${product.product_id} · ${product.source} · ${product.license} · 原生分辨率 ${product.resolution_m ?? '未知'} m。EPSG:4326，WGS84 椭球高（米）。网格范围：经度 ${bounds.west.toFixed(4)} 至 ${bounds.east.toFixed(4)}°，纬度 ${bounds.south.toFixed(4)} 至 ${bounds.north.toFixed(4)}°。地表范围外显示椭球背景。${drapeNote}`
-    resetView()
+    surfaceDetails.value = `${product.product_id} · ${product.source} · ${product.license} · 原生分辨率 ${product.resolution_m ?? '未知'} m。EPSG:4326，WGS84 椭球高（米）。网格范围：经度 ${bounds.west.toFixed(4)} 至 ${bounds.east.toFixed(4)}°，纬度 ${bounds.south.toFixed(4)} 至 ${bounds.north.toFixed(4)}°。地表范围外显示椭球背景。${drapeNote}`
+    if (automatic) frameRouteAutomatically()
+    else resetView()
     await restoreImagery()
   } catch {
     if (!disposed && version === surfaceVersion) {
-      surfaceError.value = '无法加载匹配的本地地表。可检查已登记的 DEM 与网格后重试。'
-      surfaceMessage.value = trackId ? '当前使用椭球参考线。' : '当前显示椭球背景。'
-      resetView()
+      surfaceError.value = trackId ? '本地 DEM 加载失败，当前显示未贴地参考线。' : '本地 DEM 加载失败，当前显示椭球背景。'
+      if (automatic) frameRouteAutomatically()
+      else resetView()
     }
   } finally { if (!disposed && version === surfaceVersion) surfaceLoading.value = false }
 }
@@ -940,12 +959,12 @@ watch([activeTrackId, bufferM, viewerReady], async ([trackId, buffer, ready], pr
   const version = ++matchVersion
   clearSurface()
   if (trackId !== previous?.[0]) {
+    cameraIntent.routeChanged()
     selectedProfile.value = null
     activeFeatureLabel.value = ''
     routeVisible.value = startVisible.value = endVisible.value = featuresVisible.value = true
   }
   surfaceError.value = ''; gridMessage.value = ''; tinError.value = ''
-  surfaceMessage.value = '当前显示椭球背景。'
   candidates.value = []
   if (!ready) return
   if (!trackId) {
@@ -963,7 +982,9 @@ watch([activeTrackId, bufferM, viewerReady], async ([trackId, buffer, ready], pr
     return
   }
   showReferenceRoute()
-  resetView()
+  if (previous?.[2] || trackId !== previous?.[0]) {
+    frameRouteAutomatically(previous?.[0] ? cameraDuration(.8) : 0)
+  }
   const controller = new globalThis.AbortController()
   onCleanup(() => controller.abort())
   matchMessage.value = '正在等待本地目录并检查当前路线的 DEM 覆盖…'
@@ -972,7 +993,7 @@ watch([activeTrackId, bufferM, viewerReady], async ([trackId, buffer, ready], pr
     if (disposed || version !== matchVersion) return
     candidates.value = result.candidates
     if (!result.candidates.some(hasRouteCoverage)) {
-      matchMessage.value = '当前路线无匹配的本地 DEM。可查看未贴地参考线和 GPS 剖面。'
+      matchMessage.value = '当前路线无匹配的本地 DEM，已显示未贴地参考线。'
       await restoreImagery()
       return
     }
@@ -980,7 +1001,7 @@ watch([activeTrackId, bufferM, viewerReady], async ([trackId, buffer, ready], pr
     const { products } = await getCatalogProducts()
     if (disposed || version !== matchVersion) return
     const datasetId = automaticDem(result.candidates, products)
-    matchMessage.value = datasetId ? '已匹配当前路线和已登记的本地网格。' : '请选择匹配的本地 DEM；尚无可自动选用的唯一网格。'
+    matchMessage.value = '请选择匹配的本地 DEM，尚无可自动选用的唯一网格。'
     if (datasetId) await loadSurface(datasetId, true)
     else await restoreImagery()
   } catch (cause) {
@@ -1060,7 +1081,7 @@ onBeforeUnmount(() => {
             aria-label="独立 Cesium 三维地球"
             @pointerdown.capture="scenePointerDown"
             @pointermove.capture="scenePointerMove"
-            @wheel.passive="pauseFlight"
+            @wheel.passive="keepUserCameraView"
           />
           <p
             v-if="error"
@@ -1103,8 +1124,11 @@ onBeforeUnmount(() => {
           step="100"
         >
       </label>
-      <p aria-live="polite">
-        {{ matchMessage }}
+      <p
+        class="workbench-status scene-terrain-status"
+        role="status"
+      >
+        {{ terrainStatus }}
       </p>
       <template v-if="activeTrackId && !selectedDatasetId">
         <div class="workbench-actions">
@@ -1128,7 +1152,7 @@ onBeforeUnmount(() => {
             :style="{ borderColor: REFERENCE_ROUTE_COLOR }"
             aria-hidden="true"
           />
-          未贴地参考线（无匹配 DEM）
+          参考线（暂未贴地）
         </p>
         <details class="scene-config-guide">
           <summary>查看数据配置说明</summary>
@@ -1140,10 +1164,16 @@ onBeforeUnmount(() => {
         :key="candidate.dataset_id"
         class="scene-candidate"
       >
-        <p v-if="candidate.coverage">
-          {{ candidate.source }}：路线有效覆盖 {{ candidate.coverage.route_coverage_ratio === null ? '无可计算长度' : `${(candidate.coverage.route_coverage_ratio * 100).toFixed(1)}%` }}，缓冲区面积有效覆盖 {{ (candidate.coverage.aoi_coverage_ratio * 100).toFixed(1) }}%（采样估计）。
-          {{ candidate.coverage_status === 'full' ? '采样点完整覆盖。' : candidate.coverage_status === 'none' ? '采样点无覆盖。' : candidate.coverage_status === 'undetermined' ? '路线覆盖无法确定。' : '采样点部分覆盖。' }}
-        </p>
+        <details
+          v-if="candidate.coverage"
+          class="scene-config-guide"
+        >
+          <summary>{{ candidate.source }} · 查看覆盖估计</summary>
+          <p>
+            路线有效覆盖 {{ candidate.coverage.route_coverage_ratio === null ? '无可计算长度' : `${(candidate.coverage.route_coverage_ratio * 100).toFixed(1)}%` }}，缓冲区面积有效覆盖 {{ (candidate.coverage.aoi_coverage_ratio * 100).toFixed(1) }}%（采样估计）。
+            {{ candidate.coverage_status === 'full' ? '采样点完整覆盖。' : candidate.coverage_status === 'none' ? '采样点无覆盖。' : candidate.coverage_status === 'undetermined' ? '路线覆盖无法确定。' : '采样点部分覆盖。' }}
+          </p>
+        </details>
         <p v-else>
           {{ candidate.message || '候选数据暂不可用。' }}
         </p>
@@ -1173,19 +1203,13 @@ onBeforeUnmount(() => {
       >
         {{ gridMessage }}
       </p>
-      <p
-        class="workbench-status"
-        aria-live="polite"
+      <details
+        v-if="surfaceDetails"
+        class="scene-config-guide"
       >
-        {{ surfaceMessage }}
-      </p>
-      <p
-        v-if="surfaceError"
-        role="alert"
-        class="scene-error"
-      >
-        {{ surfaceError }}
-      </p>
+        <summary>查看本地 DEM 技术详情</summary>
+        <p>{{ surfaceDetails }}</p>
+      </details>
     </WorkbenchCard>
     <WorkbenchCard
       v-if="selectedDatasetId"
@@ -1200,7 +1224,7 @@ onBeforeUnmount(() => {
           v-model="surfaceVisible"
           type="checkbox"
           @change="syncSurfaceVisibility"
-        > 真实 DEM 表面</label>
+        > 本地 DEM 表面</label>
         <label
           v-if="activeTrackId"
           class="scene-check"
