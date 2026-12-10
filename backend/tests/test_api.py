@@ -12,6 +12,18 @@ def test_health():
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
+def test_route_session_presence_is_separate_from_track_resource(monkeypatch):
+    from app.main import tracks
+
+    monkeypatch.setitem(tracks, 'active-test', {})
+    active = client.get('/api/route-session', params={'track_id': 'active-test'})
+    assert active.json() == {'active': True}
+    assert active.headers['Cache-Control'] == 'no-store'
+    assert client.get('/api/route-session', params={'track_id': 'expired-test'}).json() == {'active': False}
+    assert client.get('/api/tracks/expired-test').status_code == 404
+    assert client.get('/api/tracks/expired-test/analysis').status_code == 404
+
+
 def test_real_gpx_segments():
     path = Path(__file__).resolve().parents[2] / "data/raw/wugongshan-original.gpx"
     data = path.read_bytes()
@@ -43,6 +55,13 @@ def test_xml_entity_rejected():
 def test_file_limit():
     response = client.post("/api/tracks/import", files={"file": ("big.gpx", b"x" * (10 * 1024 * 1024 + 1))})
     assert response.status_code == 413
+
+
+def test_gpx_xml_suffix_still_requires_valid_gpx():
+    valid = b'<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.001" lon="2"/></trkseg></trk></gpx>'
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml', valid)}).status_code == 200
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml', b'not xml')}).status_code == 422
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml.txt', valid)}).status_code == 400
 
 
 def test_current_track_contract_and_expired_id():
