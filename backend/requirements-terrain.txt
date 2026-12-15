@@ -1,0 +1,2 @@
+# Optional local quantized-mesh encoder; Shapely is in the main requirements.
+quantized-mesh-tile==0.7.0

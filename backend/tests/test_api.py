@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.gpx import GPXError, parse_gpx
@@ -12,9 +13,25 @@ def test_health():
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
+def test_route_session_presence_is_separate_from_track_resource(monkeypatch):
+    from app.main import tracks
+
+    monkeypatch.setitem(tracks, 'active-test', {})
+    active = client.get('/api/route-session', params={'track_id': 'active-test'})
+    assert active.json() == {'active': True}
+    assert active.headers['Cache-Control'] == 'no-store'
+    assert client.get('/api/route-session', params={'track_id': 'expired-test'}).json() == {'active': False}
+    assert client.get('/api/tracks/expired-test').status_code == 404
+    assert client.get('/api/tracks/expired-test/analysis').status_code == 404
+
+
+@pytest.mark.real_data
 def test_real_gpx_segments():
     path = Path(__file__).resolve().parents[2] / "data/raw/wugongshan-original.gpx"
-    data = path.read_bytes()
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        pytest.skip('未提供私有武功山 GPX，仅此真实数据回归跳过')
     response = client.post("/api/tracks/import", files={"file": ("route.gpx", data, "application/gpx+xml")})
     assert response.status_code == 200
     info = response.json()
@@ -43,6 +60,13 @@ def test_xml_entity_rejected():
 def test_file_limit():
     response = client.post("/api/tracks/import", files={"file": ("big.gpx", b"x" * (10 * 1024 * 1024 + 1))})
     assert response.status_code == 413
+
+
+def test_gpx_xml_suffix_still_requires_valid_gpx():
+    valid = b'<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.001" lon="2"/></trkseg></trk></gpx>'
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml', valid)}).status_code == 200
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml', b'not xml')}).status_code == 422
+    assert client.post('/api/tracks/import', files={'file': ('route.gpx+xml.txt', valid)}).status_code == 400
 
 
 def test_current_track_contract_and_expired_id():
@@ -87,3 +111,27 @@ def test_invalid_imagery_metadata_has_understandable_fallback(tmp_path, monkeypa
     response = client.get('/api/route-imagery')
     assert response.status_code == 409
     assert response.json()['code'] == 'IMAGERY_METADATA_INVALID'
+
+
+def test_empty_single_and_multiple_points_use_valid_geometry_and_keep_segments():
+    data = b'<gpx><trk><trkseg/><trkseg><trkpt lat="0" lon="0"><ele>100</ele></trkpt></trkseg><trkseg><trkpt lat="1" lon="1"/><trkpt lat="1" lon="1.001"/></trkseg></trk></gpx>'
+    info = client.post('/api/tracks/import', files={'file': ('mixed.gpx', data)}).json()
+    assert info['segments'] == 3
+    result = client.get(f"/api/tracks/{info['track_id']}").json()
+    features = result['features']
+    assert [f['properties']['segment_index'] for f in features] == [0, 1, 2]
+    assert [f['properties']['point_count'] for f in features] == [0, 1, 2]
+    assert features[0]['geometry'] is None
+    assert features[1]['geometry'] == {'type': 'Point', 'coordinates': [0, 0, 100]}
+    assert features[2]['geometry'] == {'type': 'LineString', 'coordinates': [[1, 1], [1.001, 1]]}
+    analysis = client.get(f"/api/tracks/{info['track_id']}/analysis").json()
+    assert 110 < analysis['distance_m'] < 112
+    assert {p['segment_index'] for p in analysis['profile']} == {1, 2}
+
+
+def test_invalid_coordinate_split_returns_points_without_a_false_line():
+    data = b'<gpx><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="99" lon="1"/><trkpt lat="0" lon="2"/></trkseg></trk></gpx>'
+    info = client.post('/api/tracks/import', files={'file': ('broken.gpx', data)}).json()
+    result = client.get(f"/api/tracks/{info['track_id']}").json()
+    assert [f['geometry']['type'] for f in result['features']] == ['Point', 'Point']
+    assert client.get(f"/api/tracks/{info['track_id']}/analysis").json()['distance_m'] == 0

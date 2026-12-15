@@ -12,6 +12,15 @@ data/raw/
 data/dem/
 data/landcover/
 data/remote_sensing/
+# 本地空间目录、私人路线及地形派生产品不得提交。
+data/catalog/
+data/routes/
+data/terrain/
+data/exports/
+*.gpkg
+*.gpkg-wal
+*.gpkg-shm
+*.gpkg-journal
 backend/storage/
 backend/.deps/
 frontend/coverage/

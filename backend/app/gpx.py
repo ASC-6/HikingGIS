@@ -1,6 +1,6 @@
 """GPX 1.0/1.1 parser. Coordinates are WGS84 degrees; no distance is computed in M1."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from defusedxml import ElementTree as ET
 from defusedxml.common import DefusedXmlException
@@ -38,6 +38,9 @@ def parse_gpx(data: bytes):
     invalid = 0
     invalid_breaks = 0
     missing_elevation = 0
+    missing_time = 0
+    unzoned_time = 0
+    time_offsets = set()
     for track in root:
         if _name(track) != "trk":
             continue
@@ -65,6 +68,7 @@ def parse_gpx(data: bytes):
                     continue
                 ele = None
                 time = None
+                time_raw = None
                 for child in point:
                     if _name(child) == "ele":
                         try:
@@ -73,13 +77,23 @@ def parse_gpx(data: bytes):
                         except (TypeError, ValueError):
                             pass
                     elif _name(child) == "time" and child.text:
+                        time_raw = child.text.strip() or None
+                        if time_raw is None:
+                            continue
                         try:
-                            time = datetime.fromisoformat(child.text.replace("Z", "+00:00")).isoformat()
+                            recorded = datetime.fromisoformat(time_raw.replace("Z", "+00:00"))
                         except ValueError:
                             raise GPXError("GPX 时间格式无效") from None
+                        if recorded.tzinfo is None or recorded.utcoffset() is None:
+                            unzoned_time += 1
+                        else:
+                            time_offsets.add(recorded.utcoffset())
+                            time = recorded.astimezone(timezone.utc).isoformat()
                 if ele is None:
                     missing_elevation += 1
-                points.append({"lon": lon, "lat": lat, "elevation_m": ele, "time": time})
+                if time_raw is None:
+                    missing_time += 1
+                points.append({"lon": lon, "lat": lat, "elevation_m": ele, "time": time, "time_original": time_raw})
             segments.append(points)
 
     if not any(segments):
@@ -98,9 +112,17 @@ def parse_gpx(data: bytes):
         warnings.append(f"无效坐标造成 {invalid_breaks} 处记录中断，已拆段且不连接断点")
     if missing_elevation:
         warnings.append(f"{missing_elevation} 个点缺少 GPS 高程")
+    if len(time_offsets) > 1:
+        warnings.append("记录包含不同 UTC 偏移，已统一转换为 UTC 后比较起止时间")
+    if unzoned_time:
+        warnings.append(f"{unzoned_time} 个点的时间未声明时区，已保留原文但不参与起止时间统计；不会猜测时区")
+    if missing_time:
+        warnings.append(f"{missing_time} 个有效轨迹点缺少记录时间；日期仅依据有时区的有效时间")
     if any(not s for s in segments):
         warnings.append("存在空轨迹段")
-    times = [p["time"] for p in all_points if p["time"]]
+    times = [datetime.fromisoformat(p["time"]) for p in all_points if p["time"]]
+    if not times:
+        warnings.append("没有带时区的有效记录时间，记录日期不可用")
     return {"segments": segments, "point_count": len(all_points), "bounds": bounds, "warnings": warnings,
-            "name": track_name or "未命名轨迹", "start_time": min(times) if times else None,
-            "end_time": max(times) if times else None, "waypoints": waypoints}
+            "name": track_name or "未命名轨迹", "start_time": min(times).isoformat() if times else None,
+            "end_time": max(times).isoformat() if times else None, "waypoints": waypoints}

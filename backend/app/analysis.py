@@ -4,6 +4,8 @@ from math import isfinite
 
 from pyproj import Geod
 
+from .route_clock import timing
+
 GEOD = Geod(ellps="WGS84")
 CLIMB_THRESHOLD_M = 3.0
 SMOOTH_WINDOW = 5
@@ -60,7 +62,10 @@ def analyze(track: dict, spacing_m: float = 20.0, elevation_sampler=None, elevat
             cumulative.append(cumulative[-1] + max(0.0, length))
         segment_length = cumulative[-1]
         targets = [i * spacing_m for i in range(int(segment_length // spacing_m) + 1)]
-        if not targets or targets[-1] < segment_length:
+        # Geodesic summation may put an exact multiple a few ulps either side.
+        if len(targets) > 1 and abs(targets[-1] - segment_length) <= 1e-7:
+            targets[-1] = segment_length
+        elif targets[-1] < segment_length:
             targets.append(segment_length)
         sampled = []
         cursor = 0
@@ -80,10 +85,42 @@ def analyze(track: dict, spacing_m: float = 20.0, elevation_sampler=None, elevat
                 azimuth, _, _ = GEOD.inv(a["lon"], a["lat"], b["lon"], b["lat"])
                 lon, lat, _ = GEOD.fwd(a["lon"], a["lat"], azimuth, target - cumulative[cursor])
             left, right = a["elevation_m"], b["elevation_m"]
-            elevation = left + (right - left) * ratio if left is not None and right is not None else None
+            # Exact recorded endpoints do not depend on the other endpoint.
+            # Interior positions still require two valid elevations: never fill a gap.
+            if ratio == 0:
+                elevation = left
+            elif ratio == 1:
+                elevation = right
+            else:
+                elevation = left + (right - left) * ratio if left is not None and right is not None else None
             if elevation_sampler is not None:
                 elevation = elevation_sampler(lon, lat)
-            sampled.append({"distance_m": distance_total + target, "segment_index": segment_index, "lat": lat, "lon": lon, "elevation_m": elevation, "slope_pct": None})
+            # Reuse the exact distance bracket and WGS84 interpolation above.
+            # This traces the profile POSITION, not the source of the median elevation.
+            left_index = cursor if cursor < len(segment) else len(segment) - 1
+            right_index = min(left_index + 1, len(segment) - 1)
+            exact_index = left_index if ratio == 0 else right_index if ratio == 1 else None
+            location = {
+                "method": "original_point" if exact_index is not None else "geodesic_interpolation",
+                "segment_index": segment_index,
+                "left_point_index": exact_index if exact_index is not None else left_index,
+                "right_point_index": exact_index if exact_index is not None else right_index,
+                "fraction": 0.0 if exact_index is not None else ratio,
+                "segment_distance_m": target,
+                "segment_start_m": distance_total,
+                "segment_end_m": distance_total + segment_length,
+                "left_distance_m": cumulative[exact_index if exact_index is not None else left_index],
+                "right_distance_m": cumulative[exact_index if exact_index is not None else right_index],
+            }
+            sampled.append({"distance_m": distance_total + target, "segment_index": segment_index, "lat": lat, "lon": lon, "elevation_m": elevation, "slope_pct": None, "location": location})
+        # Flag raw elevation gaps even when shorter than the sampling step.
+        if elevation_sampler is None:
+            for k, point in enumerate(segment):
+                if point["elevation_m"] is None:
+                    edge = max(1, int(cumulative[k-1 if k else 0] // spacing_m) + 1)
+                    for j in range(edge, min(len(targets), int(cumulative[min(k+1,len(segment)-1)] // spacing_m) + 2)):
+                        if targets[j-1] < cumulative[min(k+1, len(segment)-1)] and targets[j] > cumulative[max(k-1,0)]:
+                            sampled[j]["gap"] = True
         # Median smoothing only within a segment. Missing values stay missing.
         smooth = []
         for i, sample in enumerate(sampled):
@@ -103,9 +140,9 @@ def analyze(track: dict, spacing_m: float = 20.0, elevation_sampler=None, elevat
                 if horizontal > 0:
                     change = smooth[i] - smooth[previous]
                     sample["slope_pct"] = round(change / horizontal * 100, 2)
-                    if change >= CLIMB_THRESHOLD_M:
+                    if change >= CLIMB_THRESHOLD_M - 1e-9:
                         ascent += change
-                    elif change <= -CLIMB_THRESHOLD_M:
+                    elif change <= -CLIMB_THRESHOLD_M + 1e-9:
                         descent -= change
             previous = i if smooth[i] is not None else None
         profile.extend(sampled)
@@ -138,6 +175,7 @@ def analyze(track: dict, spacing_m: float = 20.0, elevation_sampler=None, elevat
         "vertical_datum": vertical_datum,
         "parameters": {"spacing_m": spacing_m, "smoothing": "每段独立 5 点中值滤波", "climb_threshold_m": CLIMB_THRESHOLD_M},
         "profile": profile,
+        "timing": timing(track["segments"]),
         "slope_summary": summary,
         "elevation_range_m": round(max(elevations) - min(elevations), 2) if elevations else None,
         "highest_point": max(valid, key=lambda p: p["elevation_m"]) if valid else None,

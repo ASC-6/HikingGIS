@@ -1,6 +1,8 @@
 from math import isclose
 
+import pytest
 from fastapi.testclient import TestClient
+from pyproj import Geod
 
 from app.analysis import analyze
 from app.main import app
@@ -18,6 +20,33 @@ def test_cross_segment_gap_not_counted():
     assert 200 < result["distance_m"] < 230
     assert {p["segment_index"] for p in result["profile"]} == {0, 1}
     assert next(p for p in result["profile"] if p["segment_index"] == 1)["slope_pct"] is None
+
+
+def test_public_synthetic_gpx_measures_distance_and_climb_within_each_segment():
+    geod = Geod(ellps='WGS84')
+    series = [
+        (0, [100, 100, 100, 120, 140, 160, 160, 160]),
+        (8, [500, 500, 500, 475, 450, 430, 430, 430]),
+    ]
+    segments = []
+    for start, heights in series:
+        points = []
+        for index, height in enumerate(heights):
+            lon, lat, _ = geod.fwd(start, 0, 90, index * 20)
+            points.append(f'<trkpt lon="{lon}" lat="{lat}"><ele>{height}</ele></trkpt>')
+        segments.append('<trkseg>' + ''.join(points) + '</trkseg>')
+    gpx = ('<gpx><trk>' + ''.join(segments) + '</trk></gpx>').encode()
+    track = parse_gpx(gpx)
+    result = analyze(track, 20)
+    assert [len(segment) for segment in track['segments']] == [8, 8]
+    # Seven 20 m edges in each segment. The end plateaus preserve the net
+    # 60 m rise and 70 m fall through the five-sample median filter.
+    assert result['distance_m'] == pytest.approx(280, abs=.02)
+    assert result['ascent_m'] == pytest.approx(60, abs=.02)
+    assert result['descent_m'] == pytest.approx(70, abs=.02)
+    second_start = next(sample for sample in result['profile'] if sample['segment_index'] == 1)
+    assert second_start['distance_m'] == pytest.approx(140, abs=.02)
+    assert second_start['slope_pct'] is None
 
 
 def test_missing_elevation_and_zero_distance():
@@ -89,9 +118,14 @@ def test_rounded_percentages_and_empty_coverage():
     assert any('正长度' in w for w in single['warnings'])
 
 
+@pytest.mark.real_data
 def test_real_gpx_unchanged_climb_regression():
     from pathlib import Path
-    data = (Path(__file__).resolve().parents[2] / 'data/raw/wugongshan-original.gpx').read_bytes()
+    path = Path(__file__).resolve().parents[2] / 'data/raw/wugongshan-original.gpx'
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        pytest.skip('未提供私有武功山 GPX，仅此真实数据回归跳过')
     result = analyze(parse_gpx(data))
     assert result['distance_m'] == 20497.27
     assert result['ascent_m'] == 1664.75
@@ -99,3 +133,34 @@ def test_real_gpx_unchanged_climb_regression():
     assert len(result['profile']) == 1033
     assert result['highest_point']['elevation_m'] == 1930
     assert result['lowest_point']['elevation_m'] == 588
+
+
+def test_valid_first_endpoint_next_to_missing_elevation():
+    result = analyze({"segments": [[point(0, 0, 100), point(.001, 0, None)]], "warnings": []})
+    assert result['profile'][0]['elevation_m'] == 100
+    assert all(p['elevation_m'] is None for p in result['profile'][1:])
+    assert all(p['slope_pct'] is None for p in result['profile'])
+    assert result['ascent_m'] is None
+
+
+def test_valid_last_endpoint_next_to_missing_elevation():
+    result = analyze({"segments": [[point(0, 0, None), point(.001, 0, 100)]], "warnings": []})
+    assert result['profile'][-1]['elevation_m'] == 100
+    assert all(p['elevation_m'] is None for p in result['profile'][:-1])
+    assert result['slope_summary']['slope_covered_m'] == 0
+
+
+def test_internal_missing_elevation_is_not_interpolated_across():
+    result = analyze({"segments": [[point(0, 0, 100), point(.001, 0, None), point(.002, 0, 200)]], "warnings": []})
+    assert result['profile'][0]['elevation_m'] == 100
+    assert result['profile'][-1]['elevation_m'] == 200
+    assert all(p['elevation_m'] is None for p in result['profile'][1:-1])
+    assert all(p['slope_pct'] is None for p in result['profile'])
+    assert result['ascent_m'] is result['descent_m'] is None
+
+
+def test_all_missing_endpoints_remain_unavailable():
+    result = analyze({"segments": [[point(0, 0, None), point(.001, 0, None)]], "warnings": []})
+    assert all(p['elevation_m'] is None for p in result['profile'])
+    assert result['highest_point'] is result['lowest_point'] is None
+    assert result['elevation_coverage_pct'] == 0

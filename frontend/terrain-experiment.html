@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>实验地形验证</title>
+<style>html,body{margin:0;height:100%;font:14px sans-serif}#map{height:75%;width:100%}pre{white-space:pre-wrap;margin:8px}</style></head>
+<body><div id="map"></div><pre id="status">正在加载实验地形</pre>
+<script type="module">
+import * as C from 'cesium';
+import 'cesium/Build/Cesium/Widgets/widgets.css';
+const status = document.getElementById('status');
+const write = value => status.textContent += `\n${value}`;
+try {
+  const url = 'http://127.0.0.1:8866/';
+  const layer = await (await fetch(`${url}layer.json`)).json();
+  const [w,s,e,n] = layer.bounds;
+  const provider = await C.CesiumTerrainProvider.fromUrl(url);
+  const viewer = new C.Viewer('map', {terrainProvider:provider, baseLayer:false, baseLayerPicker:false, geocoder:false, animation:false, timeline:false});
+  const imagery = await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl('Assets/Textures/NaturalEarthII/'), {maximumLevel:2});
+  viewer.imageryLayers.addImageryProvider(imagery);
+  const errors = [];
+  provider.errorEvent.addEventListener(error => {errors.push(error.message); write(`地形错误: ${error.message}`)});
+  viewer.scene.globe.tileLoadProgressEvent.addEventListener(count => {document.title = `地形加载中: ${count}`});
+  viewer.camera.setView({destination:C.Cartesian3.fromDegrees((w+e)/2, (s+n)/2-0.06, 18000), orientation:{heading:0,pitch:C.Math.toRadians(-35),roll:0}});
+  status.textContent = '实验地形提供器已创建；运行采样检查';
+  const boundary = 180 / 2048 * Math.ceil((w+180)/(180/2048))-180;
+  const locations = [C.Cartographic.fromDegrees((w+e)/2,(s+n)/2), C.Cartographic.fromDegrees(w-0.01,(s+n)/2), C.Cartographic.fromDegrees(boundary-0.00001,(s+n)/2), C.Cartographic.fromDegrees(boundary+0.00001,(s+n)/2)];
+  const results = await C.sampleTerrainMostDetailed(provider, locations, true);
+  write(`中心 / 范围外 / 边界两侧高度（米）：${results.map(p => Number.isFinite(p.height) ? p.height.toFixed(3) : '无有效值').join(' / ')}`);
+  write(`边界两侧差值（米）：${Number.isFinite(results[2].height) && Number.isFinite(results[3].height) ? Math.abs(results[2].height-results[3].height).toFixed(3) : '不可用'}`);
+  write(`当前地形错误数：${errors.length}；此页不读取 GPX`);
+} catch (error) { status.textContent += `\n失败：${error?.message || error}`; }
+</script></body></html>

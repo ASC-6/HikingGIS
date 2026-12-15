@@ -1,0 +1,17 @@
+{
+  "asset": "home-terrain-hero-v2.png",
+  "purpose": "首页装饰性抽象地表视觉，不参与真实GPX、遥感或地形分析",
+  "source": "OpenAI 内置 image_gen 工具生成",
+  "created_on": "2026-11-17",
+  "pixel_dimensions": [
+    1536,
+    1024
+  ],
+  "bytes": 2737504,
+  "sha256": "4fc483051ed28d8db704951c06240b3be71eb26414905b90ed69426e1ff35c84",
+  "crs": null,
+  "ground_resolution_m": null,
+  "geographic_extent": null,
+  "provenance_note": "AI生成的虚构环境，非真实地区、非测绘或遥感数据；未下载第三方地图瓦片。",
+  "generation_prompt": "Create a high-resolution landscape hero background asset for HikingGIS, a hiking geography analysis web app. Stylized-concept with photoreal natural surface texture: a greatly enlarged and closely cropped local arc of an abstract planetary land surface, lush muted sage-green mountain ranges, intricate branching river valleys and soft natural terrain shadows, satellite-imagery detail blended with tasteful natural topographic relief. No recognizable real location, no continents, no complete globe or sphere, no space, no stars, no roads, no labels, no text, no logos, no pins, no route overlays or interface. Composition: wide 3:2 or wider landscape, mountainous relief concentrated in the right two-thirds, surface gently curves toward a distant upper-right horizon, left third softly dissolves into a very pale gray-green background (#EDF3EF) for future foreground copy. Soft oblique daylight, crisp finely detailed vegetation and ridgelines, restrained natural greens, gray mineral peaks, silvery blue-green river. Premium calm editorial geography visual, not cartoon, no border, no framing. This is an invented decorative environment, not a scientific or geospatial raster."
+}
